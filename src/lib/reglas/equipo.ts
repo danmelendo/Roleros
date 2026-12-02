@@ -1,5 +1,5 @@
 /* Equipo del Manual básico de Pathfinder 1e: armas (sencillas, marciales y
-   exóticas), armaduras y escudos, propiedades mágicas de bonificador +1 y +2
+   exóticas, más las tres armas de fuego del pistolero, de Combate definitivo), armaduras y escudos, propiedades mágicas de bonificador +1 y +2
    (más las de precio fijo baratas), objetos maravillosos de NL 7 o menos,
    pociones y aceites, y equipo de aventurero.
    Medidas en pies y libras. Precios en po. Para dárselo a los jugadores (petate)
@@ -105,10 +105,16 @@ Ballesta pesada de repetición|Heavy repeating crossbow|e|distancia|400|1d8|1d10
 Red|Net|e|distancia|20|—|—|—|10|6|—|enreda (ataque de toque a distancia)
 Shuriken (5)|Shuriken|e|distancia|1|1|1d2|×2|10|0,5|P|monje
 Honda bastón mediana|Halfling sling staff|e|distancia|20|1d6|1d8|×3|80|3|C|
+Pistola|Pistol|e|distancia|1000|1d6|1d8|×4|20|4|C y P|arma de fuego: a la CA de toque en el 1.er incremento; fallo 1; capacidad 1
+Mosquete|Musket|e|distancia|1500|1d10|1d12|×4|40|9|C y P|arma de fuego a dos manos: a la CA de toque en el 1.er incremento; fallo 1–2; capacidad 1
+Trabuco|Blunderbuss|e|distancia|2000|1d6|1d8|×2|10|8|C y P|arma de fuego a dos manos: con perdigones, cono de 15 pies (dispersión); con bala, incremento de 10 pies; fallo 1–2; capacidad 1
 Flechas (20)|Arrows|s|munición|1|—|—|—|0|3|—|
 Virotes (10)|Crossbow bolts|s|munición|1|—|—|—|0|1|—|
 Balas de honda (10)|Sling bullets|s|munición|0,1|—|—|—|0|5|—|
 Dardos de cerbatana (10)|Blowgun darts|s|munición|0,05|—|—|—|0|0|—|
+Balas de arma de fuego (30)|Firearm bullets|e|munición|30|—|—|—|0|0,5|—|cada disparo gasta una bala y una dosis de pólvora
+Perdigones (30 puñados)|Pellets|e|munición|30|—|—|—|0|0,5|—|para el trabuco
+Pólvora (10 dosis)|Black powder|e|munición|100|—|—|—|0|0|—|una dosis por disparo
 `;
 
 const COMP: Record<string, Competencia> = { s: "sencilla", m: "marcial", e: "exótica" };
@@ -486,6 +492,8 @@ Silbato de señales|Signal whistle|0,08|0|
 Herramientas de ladrón|Thieves' tools|30|1|sin ellas, −2 a Inutilizar mecanismo
 Herramientas de ladrón de gran calidad|Thieves' tools, masterwork|100|2|+2 a Inutilizar mecanismo
 Botiquín de sanador (10 usos)|Healer's kit|50|1|+2 a Sanar
+Kit de armero|Gunsmith's kit|15|2|para fabricar y reparar armas de fuego (con la dote Armero de armas de fuego)
+Cuerno de pólvora|Powder horn|3|1|
 Agua bendita (frasco)|Holy water|25|1|2d4 a muertos vivientes y ajenos malignos (arrojadiza)
 Fuego de alquimista (frasco)|Alchemist's fire|20|1|1d6 de fuego y 1d6 el asalto siguiente (arrojadizo)
 Ácido (frasco)|Acid|10|1|1d6 de ácido (arrojadizo)

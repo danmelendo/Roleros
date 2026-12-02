@@ -1,4 +1,4 @@
-/* Dotes del Manual básico de Pathfinder 1e. Resumen de una línea para la ficha;
+/* Dotes del Manual básico de Pathfinder 1e (más Armero de armas de fuego, del pistolero). Resumen de una línea para la ficha;
    el texto completo, por su nombre inglés en d20pfsrd.
    Tipos: C = combate (las puede coger el guerrero como dote adicional),
    G = general, M = metamágica, F = creación de objetos. */
@@ -135,7 +135,7 @@ Ataque poderoso|Power Attack|C|Fue 13, ataque base +1|−1 al ataque cuerpo a cu
 Disparo preciso|Precise Shot|C|Disparo a bocajarro|Sin −4 por disparar contra quien está en cuerpo a cuerpo.
 Desenvainado rápido|Quick Draw|C|Ataque base +1|Desenvainas como acción gratuita.
 Acelerar conjuro|Quicken Spell|M||Lanzas el conjuro como acción rápida. Ocupa +4 niveles.
-Recarga rápida|Rapid Reload|C|Competencia con el arma (ballesta)|Recargar la ballesta ligera es acción gratuita (pesada: de movimiento).
+Recarga rápida|Rapid Reload|C|Competencia con el arma (ballesta o arma de fuego)|Recargar la ballesta ligera es acción gratuita (pesada: de movimiento). Con un arma de fuego: de movimiento la de una mano y estándar la de dos (con cartuchos alquímicos, gratuita y de movimiento).
 Disparo rápido|Rapid Shot|C|Des 13, Disparo a bocajarro|Un ataque a distancia más, todos con −2.
 Ataque al galope|Ride-By Attack|C|Montar 1 rango, Combate montado|Cargas a caballo y sigues moviéndote después.
 Correr|Run|G||Corres a ×5 la velocidad; +4 a Acrobacias para saltar con carrerilla.
@@ -186,6 +186,7 @@ Ampliar conjuro|Widen Spell|M||Duplica el área del conjuro. Ocupa +3 niveles.
 Postura del viento|Wind Stance|C|Des 15, Esquiva, ataque base +6|20 % de ocultación contra ataques a distancia si te mueves más de 5 pies.
 Competencia con arma exótica|Exotic Weapon Proficiency|C|Ataque base +1|Competente con un arma exótica.
 Competencia con arma sencilla|Simple Weapon Proficiency|C||Competente con todas las armas sencillas.
+Armero de armas de fuego|Gunsmithing|G|Competencia con armas de fuego|Con un kit de armero, fabricas armas de fuego a mitad de precio y balas, perdigones y pólvora al 10 %, sin pruebas de Artesanía; con 1 hora al día reparas un arma de fuego rota.
 `;
 
 const slug = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");

@@ -107,13 +107,13 @@ supabase/seeds/         cuestionario (las preguntas, sin trama)
 - **Mesa de combate** (`/master/combate`): iniciativa, PG, estados y efectos con rondas, PNJ con bando, compañeros del grupo, bloques de d20pfsrd (y en castellano), bestiario de la campaña y equipo a las notas del PNJ.
 - **Datos de reglas** (`src/lib/reglas/`, Manual básico, en pies y libras), que se cargan aparte y solo en el biombo y la mesa:
   - 7 razas;
-  - 11 clases, niveles 1-5;
+  - 11 clases y el pistolero (de Combate definitivo), niveles 1-5;
   - 262 conjuros de nivel 0-3;
-  - 176 dotes;
-  - 75 armas y 18 armaduras y escudos;
+  - 177 dotes;
+  - 81 armas y municiones (con las tres armas de fuego del pistolero) y 18 armaduras y escudos;
   - 37 propiedades mágicas (bonificador +1/+2 y las de precio fijo baratas);
   - 82 objetos maravillosos de NL ≤ 7;
-  - 64 pociones y aceites, y 50 objetos de equipo de aventurero.
+  - 64 pociones y aceites, y 52 objetos de equipo de aventurero.
 
 **Pendiente o ideas, por orden de utilidad**
 1. **Cartas:** las tablas `cartas` y `cartas_jugador` ya existen, pero no tienen interfaz.

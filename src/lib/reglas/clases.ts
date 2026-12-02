@@ -1,8 +1,9 @@
 import type { Atributo } from "../ficha";
 import type { Rasgo } from "./razas";
 
-/* Las 11 clases del Manual básico de Pathfinder 1e, del nivel 1 al 5 (la
-   campaña no pasa de ahí). Habilidades de clase con las claves de HABILIDADES. */
+/* Las 11 clases del Manual básico de Pathfinder 1e y el pistolero (Combate
+   definitivo), del nivel 1 al 5 (la campaña no pasa de ahí). Habilidades de clase
+   con las claves de HABILIDADES. */
 
 export type Salvacion = "fort" | "ref" | "vol";
 export type ListaConjuros = "ar" | "br" | "cl" | "dr" | "pa" | "ex";
@@ -32,6 +33,8 @@ export type Clase = {
   magia?: Magia;
   /** Nivel en el que gana +10 pies de movimiento rápido. */
   rapido?: number;
+  /** Libro, si no es del Manual básico. */
+  libro?: string;
 };
 
 const CONOCIMIENTOS = ["arcano", "dungeons", "geografia", "historia", "ingenieria", "local", "naturaleza", "nobleza", "planos", "religion"].map((c) => `conocimiento-${c}`);
@@ -180,6 +183,24 @@ export const CLASES: Clase[] = [
       { nivel: 4, nombre: "Talento de pícaro", texto: "Un segundo talento." },
       { nivel: 4, nombre: "Esquiva asombrosa", texto: "No queda desprevenido ni pierde la Des a la CA aunque le pillen por sorpresa." },
       { nivel: 5, nombre: "Ataque furtivo +3d6", texto: "El ataque furtivo sube a 3d6." },
+    ],
+  },
+  {
+    clave: "pistolero", nombre: "Pistolero", ingles: "Gunslinger", libro: "Combate definitivo", dg: 10, rangos: 4, ataque: "alto", buenas: ["fort", "ref"],
+    habilidades: ["acrobacias", "enganar", "trepar", "artesania", "trato-animales", "sanar", "intimidar", ...con("ingenieria", "local"), "percepcion", "profesion", "montar", "juego-de-manos", "supervivencia", "nadar"],
+    rasgos: [
+      { nivel: 1, nombre: "Competencias", texto: "Armas sencillas y marciales, todas las armas de fuego y armadura ligera." },
+      { nivel: 1, nombre: "Armero", texto: "Empieza con un trabuco, un mosquete o una pistola, a elegir. Está maltrecha: solo él sabe usarla bien (para los demás cuenta como rota) y solo se vende como chatarra (4d10 po). Dote adicional: Armero de armas de fuego." },
+      { nivel: 1, nombre: "Agallas (grit)", texto: "Empieza cada día con tantos puntos como su mod. de Sab (mínimo 1), que es también el máximo. Recupera 1 al confirmar un crítico o dar el golpe de gracia con un arma de fuego en combate (no contra indefensos, desprevenidos ni criaturas con menos DG que la mitad de su nivel)." },
+      { nivel: 1, nombre: "Hazaña: Tiro certero (Deadeye)", texto: "Más allá del primer incremento de distancia, gasta 1 de agallas por incremento para atacar contra la CA de toque (sigue el −2 por incremento)." },
+      { nivel: 1, nombre: "Hazaña: Esquiva del pistolero (Gunslinger's Dodge)", texto: "Si le atacan a distancia, gasta 1 de agallas como acción inmediata: se mueve 5 pies (+2 a la CA contra ese ataque; provoca) o se tira al suelo (+4). Con armadura ligera o intermedia y carga ligera." },
+      { nivel: 1, nombre: "Hazaña: Desencasquillar (Quick Clear)", texto: "Con al menos 1 de agallas, quita la condición de roto por encasquillamiento a su arma de fuego como acción estándar, o de movimiento gastando 1." },
+      { nivel: 2, nombre: "Ágil +1", texto: "+1 de esquiva a la CA con armadura ligera o sin armadura (ya sumado a la CA de toque y a la DMC)." },
+      { nivel: 3, nombre: "Hazaña: Iniciativa del pistolero", texto: "Con al menos 1 de agallas, +2 a la iniciativa; con Desenvainado rápido, saca un arma de fuego al tirar iniciativa." },
+      { nivel: 3, nombre: "Hazaña: Culatazo (Pistol-Whip)", texto: "1 de agallas, acción estándar: golpe cuerpo a cuerpo con el arma de fuego, 1d6 contundente (1d10 si es de dos manos), crítico ×2. Si acierta, puede derribar como acción gratuita." },
+      { nivel: 3, nombre: "Hazaña: Disparo útil (Utility Shot)", texto: "Con al menos 1 de agallas, al disparar: reventar una cerradura, apartar 15 pies un objeto Diminuto o menor, o cortar una hemorragia apoyando el cañón caliente (sin tirada, gasta el disparo)." },
+      { nivel: 4, nombre: "Dote adicional", texto: "Una dote de combate o de agallas (otra cada 4 niveles)." },
+      { nivel: 5, nombre: "Entrenamiento con armas de fuego 1", texto: "Elige un tipo (trabuco, mosquete, pistola…): suma su mod. de Des al daño con él, y al encasquillarse su valor de fallo sube 2 en vez de 4." },
     ],
   },
   {

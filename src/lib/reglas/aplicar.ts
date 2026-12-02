@@ -151,7 +151,9 @@ export function aplicar(datos: FichaDatos, e: Eleccion): { datos: FichaDatos; ca
     const tam = rz?.tamano === "P" ? 1 : 0;
     const bab = ataqueBase(c, nivel);
     const monje = c.clave === "monje";
-    const caMonje = monje ? Math.max(0, mod("sab")) + (nivel >= 4 ? 1 : 0) : 0;
+    // Bonificadores de clase a la CA que valen contra toque y en la DMC: el del monje (Sab) y el
+    // de esquiva del pistolero (Ágil, desde nivel 2). Los dos son sin armadura o con ligera.
+    const caMonje = monje ? Math.max(0, mod("sab")) + (nivel >= 4 ? 1 : 0) : c.clave === "pistolero" && nivel >= 2 ? 1 : 0;
     const baseBmc = monje && nivel >= 3 ? nivel : bab;
     const gracia = c.clave === "paladin" && nivel >= 2 ? Math.max(0, mod("car")) : 0;
     const extra = (rz?.salvaciones ?? 0) + gracia;

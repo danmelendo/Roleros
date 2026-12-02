@@ -57,7 +57,7 @@ export default function Asistente({ datos, setDatos }: { datos: FichaDatos; setD
           <span className="etiqueta">Clase</span>
           <select className="campo" value={e.clase} onChange={(ev) => cambiar({ clase: ev.target.value })}>
             <option value="">— sin tocar —</option>
-            {CLASES.map((c) => <option key={c.clave} value={c.clave}>{c.nombre}</option>)}
+            {CLASES.map((c) => <option key={c.clave} value={c.clave}>{c.nombre}{c.libro ? ` (${c.libro})` : ""}</option>)}
           </select>
         </label>
         <label className="celda-campo">
