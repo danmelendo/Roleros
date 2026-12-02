@@ -1,6 +1,7 @@
 import { supabase } from "./supabase";
 
-export type Jugador = { id: string; nombre: string; color: string | null; orden: number; activo: boolean; oro: number };
+export type Campana = { id: string; nombre: string; lema: string | null; orden: number; activa: boolean };
+export type Jugador = { id: string; nombre: string; color: string | null; orden: number; activo: boolean; oro: number; campana_id: string };
 
 export type TipoAccion = "compra" | "entrenar" | "investigar" | "carta_pnj" | "otro";
 export type EstadoAccion = "pendiente" | "resuelta" | "rechazada";
@@ -32,12 +33,17 @@ function ok<T>(res: { data: T | null; error: { message: string } | null }): T {
 
 /* ----------------------------------------------------------- jugador ---- */
 
+export async function listarCampanas(): Promise<Campana[]> {
+  return ok(await supabase.from("campanas").select("*").order("orden"));
+}
+
 export async function listarJugadores(): Promise<Jugador[]> {
   return ok(await supabase.from("jugadores").select("*").order("orden"));
 }
 
-export async function listarPreguntas(): Promise<Pregunta[]> {
-  return ok(await supabase.from("cuestionario_preg").select("id, orden, texto, opciones, libre").eq("activa", true).order("orden"));
+/** Las preguntas activas de UNA campaña (cada jugador responde las de la suya). */
+export async function listarPreguntas(campanaId: string): Promise<Pregunta[]> {
+  return ok(await supabase.from("cuestionario_preg").select("id, orden, texto, opciones, libre").eq("activa", true).eq("campana_id", campanaId).order("orden"));
 }
 
 export async function misRespuestas(jugadorId: string): Promise<Respuesta[]> {
@@ -98,14 +104,19 @@ export async function accionesPendientes(): Promise<AccionMaster[]> {
   return ok(await supabase.from("acciones_offrol").select("*").eq("estado", "pendiente").order("created_at"));
 }
 
-export async function accionesRespondidas(): Promise<AccionMaster[]> {
-  return ok(await supabase.from("acciones_offrol").select("*").neq("estado", "pendiente").order("resuelta_at", { ascending: false }).limit(30));
+/** Las 30 últimas respondidas; con `jugadores`, solo las de esos (los de una campaña). */
+export async function accionesRespondidas(jugadores?: string[]): Promise<AccionMaster[]> {
+  let q = supabase.from("acciones_offrol").select("*").neq("estado", "pendiente");
+  if (jugadores) q = q.in("jugador_id", jugadores);
+  return ok(await q.order("resuelta_at", { ascending: false }).limit(30));
 }
 
-/** Borra acciones ya respondidas (nunca las pendientes). Con fecha, solo las respondidas antes de ella.
+/** Borra acciones ya respondidas (nunca las pendientes). Con fecha, solo las respondidas antes de ella;
+    con `jugadores`, solo las de esos (los de una campaña).
     No deshace nada: el oro y los objetos que se dieron al resolverlas se quedan. Devuelve cuántas borró. */
-export async function borrarRespondidas(antesDe?: Date): Promise<number> {
+export async function borrarRespondidas(antesDe?: Date, jugadores?: string[]): Promise<number> {
   let q = supabase.from("acciones_offrol").delete({ count: "exact" }).neq("estado", "pendiente");
+  if (jugadores) q = q.in("jugador_id", jugadores);
   if (antesDe) q = q.lt("resuelta_at", antesDe.toISOString());
   const { error, count } = await q;
   if (error) throw new Error(error.message);
@@ -142,14 +153,15 @@ export async function ponerOro(jugadorId: string, oro: number): Promise<void> {
   ok(await supabase.from("jugadores").update({ oro }).eq("id", jugadorId));
 }
 
-/** El id es un slug del nombre ("María José" → "maria-jose"), único. */
-export async function crearJugador(nombre: string, color: string, existentes: Jugador[]): Promise<Jugador> {
+/** El id es un slug del nombre ("María José" → "maria-jose"), único entre TODAS las campañas.
+    `existentes` tiene que traer los jugadores de todas, no solo los de esta. */
+export async function crearJugador(nombre: string, color: string, campanaId: string, existentes: Jugador[]): Promise<Jugador> {
   const base = nombre.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "") || "jugador";
   const ids = new Set(existentes.map((j) => j.id));
   let id = base;
   for (let n = 2; ids.has(id); n++) id = `${base}-${n}`;
-  const orden = Math.max(0, ...existentes.map((j) => j.orden)) + 1;
-  return ok(await supabase.from("jugadores").insert({ id, nombre: nombre.trim(), color, orden }).select().single());
+  const orden = Math.max(0, ...existentes.filter((j) => j.campana_id === campanaId).map((j) => j.orden)) + 1;
+  return ok(await supabase.from("jugadores").insert({ id, nombre: nombre.trim(), color, orden, campana_id: campanaId }).select().single());
 }
 
 /** Nombre, color o baja (activo = false). El id no se toca nunca. */
@@ -233,14 +245,14 @@ export type PJCombate = {
 const n = (v: unknown) => (typeof v === "number" && Number.isFinite(v) ? v : null);
 const sub = (v: unknown) => (typeof v === "object" && v !== null && !Array.isArray(v) ? (v as Record<string, unknown>) : {});
 
-/** Jugadores activos con los números de su ficha (PG, CA, iniciativa, salvaciones…). */
-export async function pjsParaCombate(): Promise<PJCombate[]> {
+/** Jugadores activos (de una campaña, si se pasa) con los números de su ficha (PG, CA, iniciativa, salvaciones…). */
+export async function pjsParaCombate(campanaId?: string | null): Promise<PJCombate[]> {
   const [jugadores, fichas] = await Promise.all([
     listarJugadores(),
     supabase.from("fichas").select("jugador_id, datos"),
   ]);
   const porId = new Map((ok(fichas) as { jugador_id: string; datos: FichaDatos }[]).map((f) => [f.jugador_id, f.datos]));
-  return jugadores.filter((j) => j.activo).map((j) => {
+  return jugadores.filter((j) => j.activo && (!campanaId || j.campana_id === campanaId)).map((j) => {
     const f = porId.get(j.id);
     const d = sub(f), pg = sub(d.pg), at = sub(d.atributos), co = sub(d.combate), sa = sub(d.salvaciones);
     const perc = sub(sub(d.habilidades).percepcion);

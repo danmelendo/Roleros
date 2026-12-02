@@ -95,7 +95,12 @@ export function MasterJugador() {
   const jugadores = useQuery({ queryKey: ["jugadores"], queryFn: listarJugadores, enabled: esMaster });
   const ficha = useQuery({ queryKey: ["ficha-completa", jugadorId], queryFn: () => fichaCompleta(jugadorId), enabled: esMaster });
   const reveladas = useQuery({ queryKey: ["reveladas", jugadorId], queryFn: () => rutasReveladas(jugadorId), enabled: esMaster });
-  const preguntas = useQuery({ queryKey: ["preguntas"], queryFn: listarPreguntas, enabled: esMaster });
+  const campanaId = jugadores.data?.find((j) => j.id === jugadorId)?.campana_id;
+  const preguntas = useQuery({
+    queryKey: ["preguntas", campanaId],
+    queryFn: () => listarPreguntas(campanaId!),
+    enabled: esMaster && !!campanaId,
+  });
   const respuestas = useQuery({ queryKey: ["respuestas-master", jugadorId], queryFn: () => respuestasDe(jugadorId), enabled: esMaster });
 
   if (comprobando) return <main className="pantalla"><p className="tenue-claro">Comprobando…</p></main>;

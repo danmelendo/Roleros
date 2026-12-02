@@ -1,7 +1,8 @@
 import { useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { crearJugador, listarJugadores, listarPreguntas, resumenMaster, type Jugador } from "../lib/api";
+import { crearJugador, listarCampanas, listarJugadores, listarPreguntas, resumenMaster, type Campana, type Jugador } from "../lib/api";
+import { campanaBiombo, guardarCampanaBiombo } from "../lib/campana";
 import { oro } from "../lib/formato";
 import { useSesion } from "../lib/sesion";
 import { supabase } from "../lib/supabase";
@@ -45,10 +46,29 @@ function Login() {
 export function Master() {
   const { sesion, esMaster, comprobando } = useSesion();
   const qc = useQueryClient();
-  const jugadores = useQuery({ queryKey: ["jugadores"], queryFn: listarJugadores, enabled: esMaster });
+  const campanas = useQuery({ queryKey: ["campanas"], queryFn: listarCampanas, enabled: esMaster });
+  const [elegida, setElegida] = useState<string | null>(campanaBiombo);
+  // La del biombo: la última elegida aquí o, si no, la primera abierta.
+  const campana = campanas.data?.find((c) => c.id === elegida) ?? campanas.data?.find((c) => c.activa) ?? campanas.data?.[0];
+  const campanaId = campana?.id;
+  // Se guarda también la elegida por defecto: la mesa de combate y las acciones la leen.
+  useEffect(() => {
+    if (campanaId && campanaId !== campanaBiombo()) guardarCampanaBiombo(campanaId);
+  }, [campanaId]);
+  const elegir = (id: string) => {
+    guardarCampanaBiombo(id);
+    setElegida(id);
+  };
+
+  const todos = useQuery({ queryKey: ["jugadores"], queryFn: listarJugadores, enabled: esMaster });
+  const deCampana = todos.data?.filter((j) => j.campana_id === campanaId);
   const resumen = useQuery({ queryKey: ["resumen-master"], queryFn: resumenMaster, enabled: esMaster, refetchInterval: 60_000 });
-  const pendientes = Object.values(resumen.data ?? {}).reduce((n, r) => n + r.pendientes, 0);
-  const preguntas = useQuery({ queryKey: ["preguntas"], queryFn: listarPreguntas, enabled: esMaster });
+  const pendientes = (deCampana ?? []).reduce((n, j) => n + (resumen.data?.[j.id]?.pendientes ?? 0), 0);
+  const preguntas = useQuery({
+    queryKey: ["preguntas", campanaId],
+    queryFn: () => listarPreguntas(campanaId!),
+    enabled: esMaster && !!campanaId,
+  });
 
   return (
     <main className="pantalla">
@@ -70,7 +90,27 @@ export function Master() {
         <p className="error-claro">Esta cuenta no es de máster. Añádela a la tabla <code>masters</code>.</p>
       )}
 
-      {esMaster && (
+      {esMaster && campanas.data && campanas.data.length > 1 && (
+        <section className="pagina">
+          <div className="chips" role="radiogroup" aria-label="Campaña">
+            {campanas.data.map((c) => (
+              <button
+                key={c.id}
+                type="button"
+                role="radio"
+                aria-checked={c.id === campanaId}
+                className={`chip ${c.id === campanaId ? "activo" : ""}`}
+                onClick={() => elegir(c.id)}
+              >
+                {c.nombre}{c.activa ? "" : " (cerrada)"}
+              </button>
+            ))}
+          </div>
+          <p className="nota">Todo el biombo (jugadores, acciones y mesa de combate) es de la campaña elegida.</p>
+        </section>
+      )}
+
+      {esMaster && campana && (
         <>
           <Link to="/master/acciones" className={`pagina contador ${pendientes ? "hay" : ""}`}>
             <span className="contador-num">{pendientes}</span>
@@ -91,7 +131,7 @@ export function Master() {
           </Link>
 
           <div className="lista">
-            {jugadores.data?.filter((j) => j.activo).map((j) => {
+            {deCampana?.filter((j) => j.activo).map((j) => {
               const r = resumen.data?.[j.id];
               const pj = r?.nombre ? `${r.nombre}${r.clase ? `, ${r.clase}` : ""}${r.nivel ? ` ${r.nivel}` : ""}` : "Sin ficha";
               const estado = r?.asignada === undefined ? "" : r.asignada ? " · asignada" : " · sin asignar";
@@ -113,16 +153,16 @@ export function Master() {
             })}
           </div>
 
-          {jugadores.data && <NuevoJugador existentes={jugadores.data} />}
+          {todos.data && <NuevoJugador campana={campana} existentes={todos.data} />}
 
-          {!!jugadores.data?.some((j) => !j.activo) && (
+          {!!deCampana?.some((j) => !j.activo) && (
             <details className="pagina plegable">
               <summary>
                 <h2>De baja</h2>
-                <span className="tenue">{jugadores.data.filter((j) => !j.activo).length}</span>
+                <span className="tenue">{deCampana.filter((j) => !j.activo).length}</span>
               </summary>
               <p className="nota">No aparecen en la portada ni pueden usar la app. Sus datos se conservan: entra para darles de alta otra vez.</p>
-              {jugadores.data.filter((j) => !j.activo).map((j) => (
+              {deCampana.filter((j) => !j.activo).map((j) => (
                 <p key={j.id} className="fila">
                   <span>{j.nombre}</span>
                   <Link to="/master/$jugadorId" params={{ jugadorId: j.id }} className="boton chico secundario">Abrir</Link>
@@ -136,14 +176,16 @@ export function Master() {
   );
 }
 
-function NuevoJugador({ existentes }: { existentes: Jugador[] }) {
+function NuevoJugador({ campana, existentes }: { campana: Campana; existentes: Jugador[] }) {
   const qc = useQueryClient();
-  const libre = COLORES.find((c) => !existentes.some((j) => j.color?.toLowerCase() === c.toLowerCase())) ?? COLORES[0];
+  // Colores libres dentro de la campaña; el id, en cambio, es único entre todas.
+  const mios = existentes.filter((j) => j.campana_id === campana.id);
+  const libre = COLORES.find((c) => !mios.some((j) => j.color?.toLowerCase() === c.toLowerCase())) ?? COLORES[0];
   const [nombre, setNombre] = useState("");
   const [color, setColor] = useState(libre);
   const [hecho, setHecho] = useState<string | null>(null);
   const crear = useMutation({
-    mutationFn: () => crearJugador(nombre, color, existentes),
+    mutationFn: () => crearJugador(nombre, color, campana.id, existentes),
     onSuccess: (j) => {
       setHecho(j.nombre);
       setNombre("");
@@ -156,6 +198,7 @@ function NuevoJugador({ existentes }: { existentes: Jugador[] }) {
     <details className="pagina plegable">
       <summary>
         <h2>Añadir jugador</h2>
+        <span className="tenue">{campana.nombre}</span>
       </summary>
       <form
         className="nuevo-jugador"
@@ -169,7 +212,7 @@ function NuevoJugador({ existentes }: { existentes: Jugador[] }) {
         <Colores valor={color} onCambio={setColor} />
         <button className="boton" disabled={!nombre.trim() || crear.isPending}>{crear.isPending ? "Añadiendo…" : "Añadir"}</button>
         {crear.error && <p className="error">{crear.error.message}</p>}
-        {hecho && <p className="ok">{hecho} ya puede elegirse en la portada. Empezará por el cuestionario.</p>}
+        {hecho && <p className="ok">{hecho} ya puede elegirse en la portada, dentro de {campana.nombre}.</p>}
       </form>
     </details>
   );

@@ -33,6 +33,7 @@ src/
   lib/formato.ts        tipos de acción, oro, fechas relativas
   lib/sesion.ts         useSesion(): sesión + es_master()
   lib/jugador.ts        jugador elegido en localStorage
+  lib/campana.ts        campaña elegida en localStorage (la de la portada y, aparte, la del biombo)
   lib/reglas/           datos del Manual básico de PF1e (razas, clases 1-5, conjuros 0-3, dotes, equipo) y aplicar() del asistente
   components/Asistente.tsx  asistente de raza/clase y selectores de conjuros, dotes y equipo (lazy: solo se descarga en el biombo)
   components/Ojo.tsx    interruptor de revelado
@@ -50,7 +51,11 @@ supabase/seeds/         cuestionario (las preguntas, sin trama)
   - Las tablas privadas no tienen políticas para `anon`.
   - El jugador lee por RPC (`get_ficha_revelada`, `get_mi_petate`, `get_mis_acciones`, `get_mis_respuestas`, `get_mi_diario`, `get_retrato`).
   - No añadas `select` a `fichas`, `inventario`, `acciones_offrol`, `diario` ni `retratos` en código del jugador.
-- **Jugadores:** el máster los da de alta desde el biombo (`crearJugador`). El id es un slug del nombre (`maria-jose`) y no se cambia nunca: todas las tablas cuelgan de él.
+- **Campañas:** tabla `campanas` (lectura pública de las activas). La portada pregunta primero la campaña y luego el jugador; con una sola campaña activa se salta la pregunta.
+  - Cada jugador (`jugadores.campana_id`) y cada pregunta (`cuestionario_preg.campana_id`) es de una campaña. El cuestionario y la puerta de la ficha solo cuentan las preguntas de la campaña del jugador; una campaña sin preguntas no enseña la pestaña.
+  - El biombo tiene su propia campaña elegida (`roleros:campana-biombo`): jugadores, acciones y mesa de combate son solo de esa.
+  - El bestiario y la mesa de combate (localStorage) todavía no se separan por campaña.
+- **Jugadores:** el máster los da de alta desde el biombo (`crearJugador`), dentro de la campaña elegida. El id es un slug del nombre (`maria-jose`) y no se cambia nunca: todas las tablas cuelgan de él.
   - Nombre y color se editan en la página del jugador (`cambiarJugador`).
   - Dar de baja es `activo = false`, nunca borrar: desaparece de la portada, las RPC del jugador le rechazan y el móvil que lo tenía elegido vuelve a la portada.
 - **Primero el cuestionario:** mientras el jugador no haya respondido todas las preguntas activas, `JugadorLayout` solo enseña el cuestionario (sin pestañas ni retrato) y redirige ahí cualquier otra ruta. Ojo: añadir una pregunta nueva vuelve a cerrar la app a quien no la haya respondido.

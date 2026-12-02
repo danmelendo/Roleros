@@ -2,6 +2,7 @@ import { useEffect, useRef } from "react";
 import { Link } from "@tanstack/react-router";
 import { apuntarPG, listarBestiario, pjsParaCombate } from "../lib/api";
 import { useSesion } from "../lib/sesion";
+import { campanaBiombo } from "../lib/campana";
 import { montarMesa } from "../combate/mesa";
 
 /* Mesa de combate del biombo (portátil). La mesa es una isla imperativa
@@ -13,7 +14,8 @@ export function MasterCombate() {
 
   useEffect(() => {
     if (!esMaster || !host.current) return;
-    return montarMesa(host.current, { cargarPJs: pjsParaCombate, apuntarPG, cargarBestiario: listarBestiario });
+    // Solo los PJ de la campaña elegida en el biombo.
+    return montarMesa(host.current, { cargarPJs: () => pjsParaCombate(campanaBiombo()), apuntarPG, cargarBestiario: listarBestiario });
   }, [esMaster]);
 
   if (comprobando) return <main className="pantalla mesa-combate"><p className="tenue-claro">Comprobando…</p></main>;

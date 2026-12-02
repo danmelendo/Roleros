@@ -124,6 +124,9 @@ code { font-family: ui-monospace, Consolas, monospace; font-size: 0.8em; }
 .cabecera { padding: 2px 2px 0; }
 .cabecera .sub, .intro .sub { margin: 4px 0 0; color: var(--claro-tenue); font-style: italic; font-size: 0.98rem; }
 .inicio-cabecera .sub { text-align: center; }
+/* Portada: nombre de la campaña elegida sobre «¿Quién eres?», y volver a elegirla. */
+.campana-elegida { font-family: var(--titulo); font-size: 0.72rem; letter-spacing: 0.08em; text-transform: uppercase; }
+.tarjeta > .boton.secundario { margin-top: 10px; }
 .intro { padding: 0 2px; }
 .fila { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
 

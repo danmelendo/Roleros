@@ -3,6 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Link, Outlet, useLocation, useNavigate, useParams } from "@tanstack/react-router";
 import { fichaRevelada, listarJugadores, listarPreguntas, misAcciones, misRespuestas } from "../lib/api";
 import { guardarJugador } from "../lib/jugador";
+import { guardarCampana } from "../lib/campana";
 import { nubeConfigurada } from "../lib/supabase";
 import { Retrato } from "../components/Retrato";
 import { AvisoInstalar } from "../components/AvisoInstalar";
@@ -36,9 +37,20 @@ export function JugadorLayout() {
     refetchInterval: 60_000,
   });
 
-  /* Hasta acabar el cuestionario no hay nada más: ni pestañas, ni retrato.
+  const yo = jugadores.data?.find((j) => j.id === jugadorId);
+  const campanaId = yo?.campana_id;
+  // Al volver a la portada ("Cambiar"), que salgan los jugadores de su campaña.
+  useEffect(() => {
+    if (campanaId) guardarCampana(campanaId);
+  }, [campanaId]);
+
+  /* Hasta acabar el cuestionario de su campaña no hay nada más: ni pestañas, ni retrato.
      (La ficha, además, la cierra el servidor en get_ficha_revelada.) */
-  const preguntas = useQuery({ queryKey: ["preguntas"], queryFn: listarPreguntas, enabled: nubeConfigurada });
+  const preguntas = useQuery({
+    queryKey: ["preguntas", campanaId],
+    queryFn: () => listarPreguntas(campanaId!),
+    enabled: nubeConfigurada && !!campanaId,
+  });
   const respuestas = useQuery({ queryKey: ["respuestas", jugadorId], queryFn: () => misRespuestas(jugadorId), enabled: nubeConfigurada });
   const sabido = !nubeConfigurada || (preguntas.isSuccess && respuestas.isSuccess);
   const completo = !nubeConfigurada || (sabido && preguntas.data!.every((p) => respuestas.data!.some((r) => r.pregunta_id === p.id)));
@@ -50,7 +62,6 @@ export function JugadorLayout() {
     if (dentro && sabido && !completo && !enCuestionario) navigate({ to: "/j/$jugadorId/cuestionario", params: { jugadorId }, replace: true });
   }, [dentro, sabido, completo, enCuestionario, jugadorId, navigate]);
 
-  const yo = jugadores.data?.find((j) => j.id === jugadorId);
   // Jugador dado de baja (o id que ya no existe): a la portada a elegir otra vez.
   const desconocido = jugadores.isSuccess && !yo;
   useEffect(() => {
@@ -71,6 +82,8 @@ export function JugadorLayout() {
     { to: "/j/$jugadorId/diario", nombre: "Diario" },
     { to: "/j/$jugadorId/cuestionario", nombre: "Cuestionario" },
   ] as const;
+  // Una campaña sin cuestionario no enseña la pestaña.
+  const hayCuestionario = !!preguntas.data?.length;
 
   return (
     <main className="pantalla">
@@ -99,7 +112,7 @@ export function JugadorLayout() {
       {completo && (
         <>
           <nav className="pestanas" aria-label="Secciones">
-            {pestanas.map((p) => (
+            {pestanas.filter((p) => hayCuestionario || !p.to.endsWith("/cuestionario")).map((p) => (
               <Link
                 key={p.to}
                 to={p.to}

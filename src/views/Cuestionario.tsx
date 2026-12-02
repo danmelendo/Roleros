@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useParams } from "@tanstack/react-router";
-import { enviarRespuesta, listarPreguntas, misRespuestas, type Pregunta } from "../lib/api";
+import { enviarRespuesta, listarJugadores, listarPreguntas, misRespuestas, type Pregunta } from "../lib/api";
 import { nubeConfigurada } from "../lib/supabase";
 
 function PreguntaCard({ jugadorId, p, guardada }: { jugadorId: string; p: Pregunta; guardada?: string }) {
@@ -65,7 +65,14 @@ function PreguntaCard({ jugadorId, p, guardada }: { jugadorId: string; p: Pregun
 
 export function Cuestionario() {
   const { jugadorId } = useParams({ from: "/j/$jugadorId" });
-  const preguntas = useQuery({ queryKey: ["preguntas"], queryFn: listarPreguntas, enabled: nubeConfigurada });
+  // Las preguntas son las de la campaña del jugador (la lista ya la ha pedido JugadorLayout).
+  const jugadores = useQuery({ queryKey: ["jugadores"], queryFn: listarJugadores, enabled: nubeConfigurada });
+  const campanaId = jugadores.data?.find((j) => j.id === jugadorId)?.campana_id;
+  const preguntas = useQuery({
+    queryKey: ["preguntas", campanaId],
+    queryFn: () => listarPreguntas(campanaId!),
+    enabled: nubeConfigurada && !!campanaId,
+  });
   const respuestas = useQuery({
     queryKey: ["respuestas", jugadorId],
     queryFn: () => misRespuestas(jugadorId),

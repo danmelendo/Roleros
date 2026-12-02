@@ -14,6 +14,7 @@ import {
 } from "../lib/api";
 import { oro } from "../lib/formato";
 import { useSesion } from "../lib/sesion";
+import { campanaBiombo } from "../lib/campana";
 import { TarjetaAccion } from "./Acciones";
 
 /** Invalida todo lo que cambia al responder una acción. */
@@ -84,11 +85,12 @@ function Responder({ a, jugador }: { a: AccionMaster; jugador?: Jugador }) {
 
 /* Limpieza del registro: las respondidas se acumulan sesión tras sesión.
    Borrarlas no deshace el oro ni los objetos; el jugador deja de verlas en su historial. */
-function Limpiar({ total }: { total: number }) {
+function Limpiar({ total, jugadores }: { total: number; jugadores?: string[] }) {
   const qc = useQueryClient();
   const [hecho, setHecho] = useState<string | null>(null);
   const limpiar = useMutation({
-    mutationFn: (dias: number | null) => borrarRespondidas(dias === null ? undefined : new Date(Date.now() - dias * 86_400_000)),
+    mutationFn: (dias: number | null) =>
+      borrarRespondidas(dias === null ? undefined : new Date(Date.now() - dias * 86_400_000), jugadores),
     onSuccess: (n) => {
       setHecho(n === 0 ? "No había ninguna que borrar." : `${n} ${n === 1 ? "borrada" : "borradas"}.`);
       refrescar(qc);
@@ -132,12 +134,21 @@ export function MasterAcciones() {
   const { sesion, esMaster, comprobando } = useSesion();
   const jugadores = useQuery({ queryKey: ["jugadores"], queryFn: listarJugadores, enabled: esMaster });
   const pendientes = useQuery({ queryKey: ["acciones-pendientes"], queryFn: accionesPendientes, enabled: esMaster, refetchInterval: 60_000 });
-  const respondidas = useQuery({ queryKey: ["acciones-respondidas"], queryFn: accionesRespondidas, enabled: esMaster });
+  // Solo la campaña elegida en el biombo (sin elegir: todas).
+  const campanaId = campanaBiombo();
+  const ids = campanaId ? jugadores.data?.filter((j) => j.campana_id === campanaId).map((j) => j.id) : undefined;
+  const respondidas = useQuery({
+    queryKey: ["acciones-respondidas", campanaId],
+    queryFn: () => accionesRespondidas(ids),
+    enabled: esMaster && jugadores.isSuccess,
+  });
 
   if (comprobando) return <main className="pantalla"><p className="tenue-claro">Comprobando…</p></main>;
   if (!sesion || !esMaster) return <Navigate to="/master" />;
 
   const deJugador = (id: string) => jugadores.data?.find((j) => j.id === id);
+  const pend = jugadores.isSuccess ? (pendientes.data ?? []).filter((a) => !ids || ids.includes(a.jugador_id)) : undefined;
+  const resp = respondidas.data;
   const etiquetaJugador = (id: string) => {
     const j = deJugador(id);
     return <span className="quien" style={{ color: j?.color ?? undefined }}>{j?.nombre ?? id}</span>;
@@ -149,26 +160,26 @@ export function MasterAcciones() {
         <Link to="/master" className="enlace-tenue">← Biombo</Link>
         <h1>Entre sesiones</h1>
         <p className="sub">
-          {pendientes.data?.length ? `${pendientes.data.length} por responder, de la más antigua a la más nueva.` : "Nada pendiente."}
+          {pend?.length ? `${pend.length} por responder, de la más antigua a la más nueva.` : "Nada pendiente."}
         </p>
       </header>
 
-      {pendientes.data?.map((a) => (
+      {pend?.map((a) => (
         <div key={a.id} className="con-quien">
           {etiquetaJugador(a.jugador_id)}
           <TarjetaAccion a={a} pie={<Responder a={a} jugador={deJugador(a.jugador_id)} />} />
         </div>
       ))}
 
-      {respondidas.isSuccess && (
+      {resp && (
         <details className="pagina plegable">
           <summary>
             <h2>Respondidas</h2>
-            <span className="tenue">{respondidas.data.length === 30 ? "30 últimas" : respondidas.data.length}</span>
+            <span className="tenue">{resp.length === 30 ? "30 últimas" : resp.length}</span>
           </summary>
-          {respondidas.data.length === 0 && <p className="tenue">El registro está limpio.</p>}
+          {resp.length === 0 && <p className="tenue">El registro está limpio.</p>}
           <ul className="entradas">
-            {respondidas.data.map((a) => (
+            {resp.map((a) => (
               <li key={a.id}>
                 <span className="entrada-nombre">{deJugador(a.jugador_id)?.nombre}</span>
                 <span className={`sello ${a.estado}`}>{a.estado === "resuelta" ? "Resuelta" : "Rechazada"}</span>
@@ -178,7 +189,7 @@ export function MasterAcciones() {
               </li>
             ))}
           </ul>
-          <Limpiar total={respondidas.data.length} />
+          <Limpiar total={resp.length} jugadores={ids} />
         </details>
       )}
     </main>
