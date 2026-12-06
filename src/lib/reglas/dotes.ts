@@ -119,7 +119,7 @@ Estocada|Lunge|C|Ataque base +6|+5 pies de alcance este asalto a cambio de −2 
 Aptitud mágica|Magical Aptitude|G||+2 a Conocimiento de conjuros y Usar objeto mágico (+4 con 10 rangos).
 Disparo múltiple|Manyshot|C|Des 17, Disparo a bocajarro, Disparo rápido, ataque base +6|El primer ataque de un ataque completo con arco dispara dos flechas.
 Competencia con arma marcial|Martial Weapon Proficiency|C||Competente con un arma marcial.
-Maestro artesano|Master Craftsman|G|5 rangos en Artesanía o Profesión|Usas esa habilidad para fabricar objetos mágicos y ganas Fabricar armas y armaduras mágicas o Fabricar objeto maravilloso.
+Maestro artesano|Master Craftsman|G|5 rangos en Artesanía o Profesión|+2 a esa habilidad, y sus rangos cuentan como nivel de lanzador para coger y usar Fabricar armas y armaduras mágicas y Fabricar objeto maravilloso (la prueba, con esa habilidad y +5 por cada conjuro que falte).
 Maximizar conjuro|Maximize Spell|M||Las variables numéricas del conjuro dan el máximo. Ocupa +3 niveles.
 Ira de la medusa|Medusa's Wrath|C|Impacto sin armas mejorado, Puño de la gorgona, Estilo del escorpión, ataque base +11|Dos golpes sin armas más contra un enemigo aturdido, tambaleante o desprevenido.
 Movilidad|Mobility|C|Des 13, Esquiva|+4 a la CA contra ataques de oportunidad al moverte.
