@@ -24,25 +24,34 @@ App de la campaña de rol de Dan (Pathfinder 1e, Ustalav), con 4 jugadores fijos
   - ⚠️ **La base de datos la comparte la app HermandadDelAlba** (otro repositorio, `F:\Proyectos\HermandadDelAlba`). Allí es la campaña `hermandad-del-alba`, que tiene `activa = false` para no salir aquí.
     - Sus migraciones redefinen `get_ficha_revelada` y añaden políticas «master de campana», `masters_campana` y triggers en `jugadores`, `fichas` e `inventario`.
     - Antes de redefinir esa función o tocar esas políticas o triggers, mira las migraciones de la Hermandad y reaplícalas después, en orden.
+    - Las piezas de **jugar por escrito** (crónica, tiradas, ritmo, memoria, Quién es quién, tiempo libre, votaciones, reglas, imágenes del trasfondo, avisos push) **viven en las migraciones de la Hermandad**; aquí solo está su interfaz. El orden para montar la base, en [supabase/README.md](supabase/README.md#6-migraciones-el-orden-con-la-hermandad).
+    - Los componentes de esas piezas vienen de la Hermandad (mismos nombres: `TextoDiscord`, `Publicacion`…). Si se arregla algo en uno, mira si hay que llevarlo al otro.
 - **Wakeup:** [despertar.yml](.github/workflows/despertar.yml) hace una consulta real cada 2 días.
 
 ```
 src/
   main.tsx              QueryClient + Router + fuentes + service worker
-  router.tsx            /  ·  /instalar  ·  /j/$id (ficha, petate, acciones, diario, cuestionario)  ·  /master  ·  /master/acciones  ·  /master/combate  ·  /master/$id
+  router.tsx            /  ·  /instalar  ·  /j/$id (ficha, petate, acciones, diario, cuestionario; por escrito: cronica, cronica/$hilo, gente, tiempo, reglas)
+                        /master  ·  /master/acciones  ·  /master/combate  ·  /master/$id  ·  por escrito: /master/cronica(/$hilo), ritmo, gente, tiempo, reglas  ·  /master/ajustes
+                        Lo de jugar por escrito y Configuración se cargan en diferido.
   lib/instalar.ts       plataforma, ¿ya instalada?, botón de instalar de Chrome (beforeinstallprompt)
   lib/api.ts            TODAS las llamadas a Supabase, tipadas
   lib/ficha.ts          ESQUEMA de la ficha (lo usan el biombo y el jugador), PLANTILLA, estaVisible()
   lib/formato.ts        tipos de acción, oro, fechas relativas
   lib/sesion.ts         useSesion(): sesión + es_master()
   lib/jugador.ts        jugador elegido en localStorage
-  lib/campana.ts        campaña elegida en localStorage (la de la portada y, aparte, la del biombo)
+  lib/campana.ts        campaña elegida en localStorage (la de la portada y, aparte, la del biombo: campanaMaster())
+  lib/usarCampana.ts    useCampanaDe(jugador), usePersonajes(campaña), usePnjs(campaña): la campaña de cada pantalla
+  lib/cronica.ts · tiradas.ts · vistos.ts · verUltima.ts · gente.ts · tiempo.ts · discordmd.ts   crónica, tiradas (yaTirada), «nuevo», Quién es quién, tiempo libre, texto con formato
+  lib/push.ts           avisos push (clave VAPID pública; la Edge Function `push` es de la Hermandad)
   lib/reglas/           datos del Manual básico de PF1e (razas, clases 1-5, conjuros 0-3, dotes, equipo) y aplicar() del asistente
   components/Asistente.tsx  asistente de raza/clase y selectores de conjuros, dotes y equipo (lazy: solo se descarga en el biombo)
   components/Ojo.tsx    interruptor de revelado
   components/Retrato.tsx  retrato redondo; reduce la foto en el cliente antes de subirla
-  views/Jugador.tsx     cabecera y pestañas del jugador (+ punto de "el máster te ha contestado")
-  views/                Ficha (con pantalla de espera), Petate, Acciones, Diario, Cuestionario · Master, MasterAcciones, MasterJugador, MasterCombate
+  components/           y lo de jugar por escrito: Publicacion, TiradaAnimada, TextoDiscord (formato), Trasfondo (texto con imágenes), Votacion, Espera, Imagenes, Avisos…
+  views/Jugador.tsx     cabecera y pestañas del jugador (+ puntos de "el máster te ha contestado" en Acciones y Crónica)
+  views/                Ficha (con pantalla de espera), Petate, Acciones, Diario, Cuestionario · Cronica, HiloJugador, Gente, TiempoLibre, Reglas
+                        Master (biombo), BiomboEscrito (su parte de jugar por escrito), MasterAjustes, MasterAcciones, MasterJugador, MasterCombate, MasterCronica, MasterHilo, MasterRitmo, MasterGente, MasterTiempo
   combate/              mesa de combate del máster (portátil): mesa.ts (motor), bloque.ts (lee bloques de d20pfsrd), datos.ts (estados y conjuros), mesa.css
 supabase/migrations/    esquema, RLS y funciones
 supabase/seeds/         cuestionario (las preguntas, sin trama)
@@ -64,6 +73,15 @@ supabase/seeds/         cuestionario (las preguntas, sin trama)
 - **Primero el cuestionario:** mientras el jugador no haya respondido todas las preguntas activas, `JugadorLayout` solo enseña el cuestionario (sin pestañas ni retrato) y redirige ahí cualquier otra ruta. Ojo: añadir una pregunta nueva vuelve a cerrar la app a quien no la haya respondido.
 - **La ficha tiene puerta:** `get_ficha_revelada` devuelve `null` mientras el jugador no haya respondido todas las preguntas activas o la ficha no tenga `asignada = true` (el tick del biombo). El cliente solo decide qué mensaje de espera enseña; la puerta es del servidor.
 - **Escrituras de `anon` solo por funciones `security definer` que validan lo que reciben:** `enviar_respuesta`, `crear_accion` (máximo 10 pendientes), `retirar_accion` (solo si está pendiente), `escribir_diario` / `borrar_diario` (máximo 300 entradas) y `poner_retrato` (data URL de imagen, ≤ 400 KB). Ninguna política de `insert` para `anon`.
+- **Campañas por escrito (`campanas.asincrona`)**: además de la mesa, se juega entre sesiones.
+  - El jugador tiene Crónica y Gente (pestañas), Reglas (arriba), tiempo libre (desde el petate) y votaciones; el biombo, sus contadores y baldosas. Sin `asincrona` no sale nada de eso y las RPC lo rechazan (`campana_asincrona`).
+  - En la crónica **sí tira el servidor** (con la ficha guardada). La mesa de combate sigue sin dados.
+  - Canales y PNJ de cada canal, en Configuración (`/master/ajustes`). Las fichas de PNJ son jugadores con `pnj = true` (se marca en su página): no salen en la portada ni en la mesa de combate, y el máster habla como ellos en la crónica.
+  - Las acciones entre sesiones siguen en todas las campañas, con aviso push al máster al llegar y al jugador al contestarlas (trigger `accion_avisos`).
+- **Ficha secreta (`campanas.ficha_secreta`)**: el jugador solo conoce de su ficha lo revelado, **también fuera de ella**. Sin ella, `get_ficha_revelada` da la ficha entera.
+  - Lo hace el servidor: `nombre_pj` (el autor en la crónica, hasta revelar `nombre`), `ve_tirada` (sin bonificador ni total: `tirada = null` con `tirada_oculta`, o `oculta` en `tirar_peticion`), `get_imagen_ficha` (solo imágenes del trasfondo revelado) y el tiempo libre.
+  - En el cliente, «ya tirada» es `yaTirada(p)`, nunca `p.tirada !== null`. En el tiempo libre, con ficha secreta se puede elegir cualquier habilidad (sin ver su bonificador).
+  - Se cambia en Configuración (con confirmación al quitarla) por `ajustar_campana`, que no toca la Hermandad.
 - **Máster = sesión + fila en `masters`.** `es_master()` es la puerta de todas las políticas. El registro público está cerrado. El login acepta `Dan`, que se traduce a `dan@roleros.local`.
 - **`resolver_accion` es atómica:** responde, mueve el oro (sin dejarlo en negativo) y mete objetos en `inventario`, todo en una transacción. No lo repartas en llamadas sueltas desde el cliente.
 - **Mesa de combate (`/master/combate`):**
@@ -93,6 +111,7 @@ supabase/seeds/         cuestionario (las preguntas, sin trama)
 - **El editor no se pinta hasta tener ficha y revelados**: si arrancara con la plantilla y se guardara antes de tiempo, machacaría la ficha.
 - **Service worker:**
   - nunca cachea Supabase;
+  - enseña los avisos push y, al tocarlos, abre la ruta del aviso (`#/…`, relativa: la abre la app donde te suscribiste);
   - la navegación va con `cache: "no-cache"` (GitHub Pages manda `max-age=600` y si no se servía un `index.html` viejo);
   - si cambias su estrategia, sube `VERSION`.
 
@@ -103,15 +122,18 @@ supabase/seeds/         cuestionario (las preguntas, sin trama)
 - **Márgenes seguros:** `.shell` deja `--hueco-abajo` (zona segura + 88 px) bajo el último botón, porque la barra flotante de Safari y la de gestos de Android tapan la página sin contar como zona segura. Lo fijo abajo usa `var(--sb)`.
 - **Todas las tarjetas pesan lo mismo:** lo no revelado se marca con "?" dentro, sin apagar la tarjeta. Dan pidió que ninguna destaque sobre las demás y que todo sea compacto.
 
-## Estado (2026-11-16) y por dónde seguir
+## Estado (2026-12-07) y por dónde seguir
 
 **Hecho**
-- **Jugador:** cuestionario, ficha (solo lo revelado), petate, acciones entre sesiones, diario y retrato.
+- **Jugador:** cuestionario, ficha (solo lo revelado; el trasfondo, con formato e imágenes), petate, acciones entre sesiones, diario, retrato y avisos push.
+- **Por escrito** (traído de la Hermandad el 2026-12-07, **sin Discord ni Foundry**: Roleros es presencial): crónica en hilos con tiradas del servidor, ritmo y plazos, memoria del hilo, Quién es quién, tiempo libre, votaciones con plazo y reglas de PF1e.
 - **Biombo:**
+  - Despejado: arriba lo pendiente (crónica, ritmo, tiempo libre, votaciones, acciones), luego las fichas y los PNJ, las baldosas y Configuración.
   - Fichas con formulario, ojo de revelado y la tabla de las 35 habilidades.
   - Asistente PF1e: raza y clase, conjuros y dotes.
   - Petate con oro y equipo.
   - Cola de acciones, con limpieza del registro.
+  - Configuración: por escrito y ficha secreta, avisos, canales con sus PNJ, añadir jugadores y de baja.
 - **Mesa de combate** (`/master/combate`): iniciativa, PG, estados y efectos con rondas, PNJ con bando, compañeros del grupo, bloques de d20pfsrd (y en castellano), bestiario de la campaña y equipo a las notas del PNJ.
 - **Datos de reglas** (`src/lib/reglas/`, Manual básico, en pies y libras), que se cargan aparte y solo en el biombo y la mesa:
   - 7 razas;
@@ -127,8 +149,8 @@ supabase/seeds/         cuestionario (las preguntas, sin trama)
 1. **Cartas:** las tablas `cartas` y `cartas_jugador` ya existen, pero no tienen interfaz.
 2. **Diarios de los jugadores en el biombo:** hoy solo los ve cada jugador.
 3. **Aligerar la app:**
-   - El trozo principal pesa unos 710 KB (212 KB comprimido).
-   - Las rutas del biombo (`/master/*`) y la mesa podrían cargarse en diferido, como ya se hace con los datos de reglas, para que el móvil del jugador baje menos.
+   - El trozo principal pesa unos 775 KB (231 KB comprimido).
+   - Lo de jugar por escrito ya va en diferido. Faltan las rutas del biombo de siempre (`/master`, `/master/$id`, acciones) y la mesa.
 4. **Más reglas, si la campaña pasa de nivel 5:**
    - clases hasta el nivel 20;
    - conjuros de nivel 4 o más;
@@ -138,6 +160,8 @@ supabase/seeds/         cuestionario (las preguntas, sin trama)
 6. **Avisos y requisitos:**
    - El asistente no comprueba los requisitos de las dotes.
    - El petate no avisa del peso que se carga.
+   - Los avisos push del máster son de una sola campaña por dispositivo (la del biombo al activarlos).
+7. **Ficha secreta, fugas pequeñas aceptadas:** el avance o el oro del tiempo libre dejan deducir el total de la tirada, y los errores de las tiradas («Sin rangos…») delatan si una habilidad está entrenada.
 
 ## Comandos
 

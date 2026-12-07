@@ -67,3 +67,19 @@ select get_ficha_revelada('oscar');            -- + {"atributos": {"fue": 16}}
 ```
 
 Y con la anon key, `GET /rest/v1/fichas` tiene que devolver `[]`.
+
+## 6. Migraciones: el orden, con la Hermandad
+
+La base de datos la comparte la app de la Hermandad del Alba (`F:\Proyectos\HermandadDelAlba`). Las piezas de jugar por escrito (crónica en hilos y tiradas, ritmo, memoria, Quién es quién, tiempo libre, votaciones, reglas, imágenes del trasfondo y avisos push) viven en **sus** migraciones y sirven a toda campaña con `campanas.asincrona`. Allí está también `campanas.ficha_secreta` y las funciones que la respetan (`revelado`, `ve_tirada`, `nombre_pj`…).
+
+Para montar la base desde cero, en este orden:
+
+1. Las de aquí hasta [20261201000000_campanas.sql](migrations/20261201000000_campanas.sql).
+2. Todas las de la Hermandad, en orden.
+3. [20270112000000_por_escrito.sql](migrations/20270112000000_por_escrito.sql): `ajustar_campana()` (el interruptor de Configuración en el biombo) y los avisos push de las acciones entre sesiones. Usa `encolar_aviso`, `nombre_pj` y `campana_de`, de la Hermandad.
+
+Todas son idempotentes. Si una migración de la Hermandad redefine una función que también se define aquí (o al revés), gana la última que se aplique: revisa las dos antes de tocarla.
+
+Los avisos push los manda la Edge Function `push`, que se despliega desde el repositorio de la Hermandad. La clave VAPID pública es la misma en las dos apps ([src/lib/push.ts](../src/lib/push.ts)).
+
+Las reglas de PF1e (tabla `reglas`) son por campaña. Las de aquí se copiaron por SQL de las de la Hermandad (2026-12-07): su script solo sube a la suya, así que un cambio allí no llega aquí solo.

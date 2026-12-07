@@ -1,13 +1,16 @@
-import { useEffect, useState } from "react";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { lazy, Suspense, useEffect, useState } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { crearJugador, listarCampanas, listarJugadores, listarPreguntas, resumenMaster, type Campana, type Jugador } from "../lib/api";
+import { listarCampanas, listarJugadores, listarPreguntas, resumenMaster, type Jugador } from "../lib/api";
 import { campanaBiombo, guardarCampanaBiombo } from "../lib/campana";
 import { oro } from "../lib/formato";
 import { useSesion } from "../lib/sesion";
 import { supabase } from "../lib/supabase";
 import { Retrato } from "../components/Retrato";
-import { Colores, COLORES } from "../components/Colores";
+
+// Lo de jugar por escrito (crónica, ritmo, tiempo libre…), solo si la campaña lo usa.
+const Pendientes = lazy(() => import("./BiomboEscrito").then((m) => ({ default: m.Pendientes })));
+const Baldosas = lazy(() => import("./BiomboEscrito").then((m) => ({ default: m.Baldosas })));
 
 /* Supabase Auth exige correo. El máster entra con un nombre corto ("Dan")
    que se traduce a <nombre>@roleros.local; un correo completo también vale. */
@@ -58,6 +61,8 @@ export function Master() {
   const elegir = (id: string) => {
     guardarCampanaBiombo(id);
     setElegida(id);
+    // Crónica, ritmo, tiempo libre… leen la campaña del biombo al pedir los datos.
+    qc.invalidateQueries();
   };
 
   const todos = useQuery({ queryKey: ["jugadores"], queryFn: listarJugadores, enabled: esMaster });
@@ -69,6 +74,32 @@ export function Master() {
     queryFn: () => listarPreguntas(campanaId!),
     enabled: esMaster && !!campanaId,
   });
+  const nDeBaja = (deCampana ?? []).filter((j) => !j.activo).length;
+  const pnjs = (deCampana ?? []).filter((j) => j.activo && j.pnj);
+  const [verPnjs, setVerPnjs] = useState(false);
+
+  // Tarjeta de un jugador (o de una ficha de PNJ).
+  const tarjeta = (j: Jugador) => {
+    const r = resumen.data?.[j.id];
+    const pj = r?.nombre ? `${r.nombre}${r.clase ? `, ${r.clase}` : ""}${r.nivel ? ` ${r.nivel}` : ""}` : "Sin ficha";
+    const estado = r?.asignada === undefined ? "" : r.asignada ? " · asignada" : " · sin asignar";
+    return (
+      <Link key={j.id} to="/master/$jugadorId" params={{ jugadorId: j.id }} className="pagina jugador con-retrato" style={{ borderLeftColor: j.color ?? undefined }}>
+        <Retrato jugadorId={j.id} />
+        <span className="jugador-datos">
+          <span className="fila">
+            <span className="jugador-nombre">{j.nombre}</span>
+            {!!r?.pendientes && <span className="globo" title="Acciones por responder">{r.pendientes}</span>}
+          </span>
+          <span className="jugador-pj">{pj}{estado}</span>
+          <span className="jugador-meta">
+            {oro(j.oro)}
+            {!!preguntas.data?.length && !j.pnj && ` · Cuestionario ${r?.respuestas ?? 0}/${preguntas.data.length}`}
+          </span>
+        </span>
+      </Link>
+    );
+  };
 
   return (
     <main className="pantalla">
@@ -106,114 +137,72 @@ export function Master() {
               </button>
             ))}
           </div>
-          <p className="nota">Todo el biombo (jugadores, acciones y mesa de combate) es de la campaña elegida.</p>
+          <p className="nota">Todo el biombo (jugadores, acciones, crónica y mesa de combate) es de la campaña elegida.</p>
         </section>
       )}
 
       {esMaster && campana && (
         <>
+          {/* Arriba, solo lo que pide algo. */}
+          {campana.asincrona && (
+            <Suspense fallback={null}>
+              <Pendientes campana={campana.id} />
+            </Suspense>
+          )}
           <Link to="/master/acciones" className={`pagina contador ${pendientes ? "hay" : ""}`}>
             <span className="contador-num">{pendientes}</span>
             <span>
-              <span className="jugador-nombre">Entre sesiones</span>
+              <span className="jugador-nombre">Acciones entre sesiones</span>
               <span className="jugador-meta">
                 {pendientes === 0 ? "Nada por responder" : pendientes === 1 ? "1 acción por responder" : `${pendientes} acciones por responder`}
               </span>
             </span>
           </Link>
 
-          <Link to="/master/combate" className="pagina contador">
-            <span className="contador-num">⚔</span>
-            <span>
-              <span className="jugador-nombre">Mesa de combate</span>
-              <span className="jugador-meta">Iniciativa, PG, estados y conjuros · mejor en el portátil</span>
-            </span>
-          </Link>
-
+          <h2 className="reglas-campo-titulo">Fichas</h2>
           <div className="lista">
-            {deCampana?.filter((j) => j.activo).map((j) => {
-              const r = resumen.data?.[j.id];
-              const pj = r?.nombre ? `${r.nombre}${r.clase ? `, ${r.clase}` : ""}${r.nivel ? ` ${r.nivel}` : ""}` : "Sin ficha";
-              const estado = r?.asignada === undefined ? "" : r.asignada ? " · asignada" : " · sin asignar";
-              return (
-                <Link key={j.id} to="/master/$jugadorId" params={{ jugadorId: j.id }} className="pagina jugador con-retrato" style={{ borderLeftColor: j.color ?? undefined }}>
-                  <Retrato jugadorId={j.id} />
-                  <span className="jugador-datos">
-                    <span className="fila">
-                      <span className="jugador-nombre">{j.nombre}</span>
-                      {!!r?.pendientes && <span className="globo" title="Acciones por responder">{r.pendientes}</span>}
-                    </span>
-                    <span className="jugador-pj">{pj}{estado}</span>
-                    <span className="jugador-meta">
-                      {oro(j.oro)} · Cuestionario {r?.respuestas ?? 0}/{preguntas.data?.length ?? "…"}
-                    </span>
-                  </span>
-                </Link>
-              );
-            })}
+            {deCampana?.filter((j) => j.activo && !j.pnj).map(tarjeta)}
           </div>
 
-          {todos.data && <NuevoJugador campana={campana} existentes={todos.data} />}
-
-          {!!deCampana?.some((j) => !j.activo) && (
-            <details className="pagina plegable">
-              <summary>
-                <h2>De baja</h2>
-                <span className="tenue">{deCampana.filter((j) => !j.activo).length}</span>
-              </summary>
-              <p className="nota">No aparecen en la portada ni pueden usar la app. Sus datos se conservan: entra para darles de alta otra vez.</p>
-              {deCampana.filter((j) => !j.activo).map((j) => (
-                <p key={j.id} className="fila">
-                  <span>{j.nombre}</span>
-                  <Link to="/master/$jugadorId" params={{ jugadorId: j.id }} className="boton chico secundario">Abrir</Link>
-                </p>
-              ))}
-            </details>
+          {/* Las fichas de PNJ: fuera de la lista de jugadores, tras su botón. */}
+          {pnjs.length > 0 && (
+            <>
+              <button type="button" className={`pagina contador boton-pnjs ${verPnjs ? "abierto" : ""}`} aria-expanded={verPnjs} onClick={() => setVerPnjs((v) => !v)}>
+                <span className="contador-num">🎭</span>
+                <span>
+                  <span className="jugador-nombre">PNJs</span>
+                  <span className="jugador-meta">{pnjs.length} {pnjs.length === 1 ? "ficha" : "fichas"} · {verPnjs ? "toca para plegar" : "toca para verlas"}</span>
+                </span>
+              </button>
+              {verPnjs && <div className="lista">{pnjs.map(tarjeta)}</div>}
+            </>
           )}
+
+          {/* El resto, en baldosas: se entra cuando hace falta. */}
+          <h2 className="reglas-campo-titulo">La campaña</h2>
+          <nav className="despacho-rejilla" aria-label="La campaña">
+            <Link to="/master/combate" className="pagina baldosa">
+              <span className="baldosa-cabeza"><span aria-hidden="true">⚔</span> Mesa de combate</span>
+              <span className="jugador-meta">Iniciativa, PG, estados y conjuros · mejor en el portátil</span>
+            </Link>
+            {campana.asincrona && (
+              <Suspense fallback={null}>
+                <Baldosas campana={campana.id} />
+              </Suspense>
+            )}
+          </nav>
+
+          <Link to="/master/ajustes" className="pagina contador ajustes-enlace">
+            <span className="contador-num">⚙</span>
+            <span>
+              <span className="jugador-nombre">Configuración</span>
+              <span className="jugador-meta">
+                {[campana.asincrona ? "Por escrito" : "Solo en mesa", campana.ficha_secreta ? "ficha secreta" : "ficha a la vista", campana.asincrona ? "canales" : "", "añadir jugadores", `de baja${nDeBaja ? ` (${nDeBaja})` : ""}`].filter(Boolean).join(" · ")}
+              </span>
+            </span>
+          </Link>
         </>
       )}
     </main>
-  );
-}
-
-function NuevoJugador({ campana, existentes }: { campana: Campana; existentes: Jugador[] }) {
-  const qc = useQueryClient();
-  // Colores libres dentro de la campaña; el id, en cambio, es único entre todas.
-  const mios = existentes.filter((j) => j.campana_id === campana.id);
-  const libre = COLORES.find((c) => !mios.some((j) => j.color?.toLowerCase() === c.toLowerCase())) ?? COLORES[0];
-  const [nombre, setNombre] = useState("");
-  const [color, setColor] = useState(libre);
-  const [hecho, setHecho] = useState<string | null>(null);
-  const crear = useMutation({
-    mutationFn: () => crearJugador(nombre, color, campana.id, existentes),
-    onSuccess: (j) => {
-      setHecho(j.nombre);
-      setNombre("");
-      qc.invalidateQueries({ queryKey: ["jugadores"] });
-    },
-  });
-  useEffect(() => setColor(libre), [libre]);
-
-  return (
-    <details className="pagina plegable">
-      <summary>
-        <h2>Añadir jugador</h2>
-        <span className="tenue">{campana.nombre}</span>
-      </summary>
-      <form
-        className="nuevo-jugador"
-        onSubmit={(e) => {
-          e.preventDefault();
-          setHecho(null);
-          if (nombre.trim()) crear.mutate();
-        }}
-      >
-        <input className="campo" placeholder="Nombre del jugador" maxLength={40} value={nombre} onChange={(e) => setNombre(e.target.value)} />
-        <Colores valor={color} onCambio={setColor} />
-        <button className="boton" disabled={!nombre.trim() || crear.isPending}>{crear.isPending ? "Añadiendo…" : "Añadir"}</button>
-        {crear.error && <p className="error">{crear.error.message}</p>}
-        {hecho && <p className="ok">{hecho} ya puede elegirse en la portada, dentro de {campana.nombre}.</p>}
-      </form>
-    </details>
   );
 }

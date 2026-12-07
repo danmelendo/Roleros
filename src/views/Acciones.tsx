@@ -5,6 +5,7 @@ import { crearAccion, misAcciones, retirarAccion, type Accion, type TipoAccion }
 import { ESTADOS, haceCuanto, nombreTipo, objetosTexto, oroConSigno, TIPOS } from "../lib/formato";
 import { nubeConfigurada } from "../lib/supabase";
 import { marcarAccionesVistas } from "./Jugador";
+import { Avisos } from "../components/Avisos";
 
 function Nueva({ jugadorId }: { jugadorId: string }) {
   const qc = useQueryClient();
@@ -104,6 +105,7 @@ export function Acciones() {
 
   return (
     <>
+      <Avisos jugadorId={jugadorId} />
       <Nueva jugadorId={jugadorId} />
       {acciones.isLoading && <p className="tenue-claro">Cargando…</p>}
       {acciones.data?.map((a) => (

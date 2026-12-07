@@ -1,8 +1,11 @@
 import type { ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useParams } from "@tanstack/react-router";
-import { fichaRevelada, type FichaDatos } from "../lib/api";
+import { fichaRevelada, imagenFichaJugador, type FichaDatos } from "../lib/api";
 import { Retrato } from "../components/Retrato";
+import { TextoConImagenes } from "../components/Trasfondo";
+import { OrdenesPermanentes } from "../components/Ordenes";
+import { useCampanaDe } from "../lib/usarCampana";
 import { copiasDe, ESQUEMA, esObjeto, HABILIDADES, modificador, mostrar, conSigno, ordenados, type DatosHabilidad } from "../lib/ficha";
 import { nubeConfigurada } from "../lib/supabase";
 
@@ -20,7 +23,7 @@ function Seccion({ titulo, vacia, children }: { titulo: string; vacia: boolean; 
   );
 }
 
-function Cuerpo({ f }: { f: FichaDatos }) {
+function Cuerpo({ f, jugadorId }: { f: FichaDatos; jugadorId: string }) {
   return (
     <>
       {ESQUEMA.map((s) => {
@@ -138,12 +141,22 @@ function Cuerpo({ f }: { f: FichaDatos }) {
         const t = f[s.clave];
         return (
           <Seccion key={s.clave} titulo={s.titulo} vacia={typeof t !== "string" || !t}>
-            {typeof t === "string" && t ? <p className="prosa">{t}</p> : <p className="hueco">No lo recuerdas.</p>}
+            {/* Con formato (negrita, cursiva, títulos, listas…) y sus imágenes. */}
+            {typeof t === "string" && t
+              ? <TextoConImagenes texto={t} capitular cargar={(id) => imagenFichaJugador(jugadorId, id)} />
+              : <p className="hueco">No lo recuerdas.</p>}
           </Seccion>
         );
       })}
+      <Ordenes jugadorId={jugadorId} />
     </>
   );
+}
+
+/** Las órdenes permanentes (qué hace tu personaje si no contestas a tiempo), en las campañas por escrito. */
+function Ordenes({ jugadorId }: { jugadorId: string }) {
+  const escrito = !!useCampanaDe(jugadorId).campana?.asincrona;
+  return escrito && nubeConfigurada ? <OrdenesPermanentes jugadorId={jugadorId} /> : null;
 }
 
 /* Antes de la ficha: el servidor no la da hasta que el máster la marca como
@@ -169,8 +182,8 @@ export function Ficha() {
     refetchInterval: 60_000,
   });
 
-  if (!nubeConfigurada) return <Cuerpo f={{}} />;
+  if (!nubeConfigurada) return <Cuerpo f={{}} jugadorId={jugadorId} />;
   if (ficha.error) return <p className="error-claro">{ficha.error.message}</p>;
   if (!ficha.isSuccess) return <p className="tenue-claro">Cargando…</p>;
-  return ficha.data ? <Cuerpo f={ficha.data} /> : <Espera jugadorId={jugadorId} />;
+  return ficha.data ? <Cuerpo f={ficha.data} jugadorId={jugadorId} /> : <Espera jugadorId={jugadorId} />;
 }

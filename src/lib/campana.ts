@@ -25,3 +25,7 @@ export const campanaGuardada = () => leer(CLAVE);
 export const guardarCampana = (id: string | null) => escribir(CLAVE, id);
 export const campanaBiombo = () => leer(CLAVE_BIOMBO);
 export const guardarCampanaBiombo = (id: string | null) => escribir(CLAVE_BIOMBO, id);
+
+/** La campaña del biombo, para las vistas del máster (crónica, ritmo, tiempo libre…).
+    Al cambiarla en el biombo se recargan sus datos. */
+export const campanaMaster = () => campanaBiombo() ?? "";

@@ -1,8 +1,9 @@
 import { useQuery } from "@tanstack/react-query";
-import { useParams } from "@tanstack/react-router";
+import { Link, useParams } from "@tanstack/react-router";
 import { miPetate } from "../lib/api";
 import { oro } from "../lib/formato";
 import { nubeConfigurada } from "../lib/supabase";
+import { useCampanaDe } from "../lib/usarCampana";
 
 export function Petate() {
   const { jugadorId } = useParams({ from: "/j/$jugadorId" });
@@ -12,6 +13,8 @@ export function Petate() {
     enabled: nubeConfigurada,
     refetchInterval: 60_000,
   });
+  // El tiempo libre (trabajar, fabricar…), en las campañas que juegan también por escrito.
+  const escrito = !!useCampanaDe(jugadorId).campana?.asincrona;
 
   if (!petate.data) return <p className="tenue-claro">{petate.error?.message ?? "Cargando…"}</p>;
   const { items } = petate.data;
@@ -35,6 +38,7 @@ export function Petate() {
           ))}
         </ul>
       )}
+      {escrito && <Link to="/j/$jugadorId/tiempo" params={{ jugadorId }} className="boton chico secundario">🕯️ Tiempo libre y proyectos</Link>}
     </section>
   );
 }

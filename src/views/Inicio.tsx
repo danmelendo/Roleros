@@ -28,7 +28,8 @@ export function Inicio() {
     guardarCampana(id);
     setElegida(id);
   };
-  const deCampana = jugadores.data?.filter((j) => j.campana_id === campana?.id) ?? [];
+  // Las fichas de PNJ, solo en el biombo.
+  const deCampana = jugadores.data?.filter((j) => j.campana_id === campana?.id && !j.pnj) ?? [];
 
   return (
     <main className="pantalla">

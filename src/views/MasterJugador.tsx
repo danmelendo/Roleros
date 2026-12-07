@@ -8,6 +8,7 @@ import {
   cambiarJugador,
   fichaCompleta,
   guardarFicha,
+  imagenFichaMaster,
   inventarioDe,
   listarJugadores,
   listarPreguntas,
@@ -16,6 +17,7 @@ import {
   respuestasDe,
   revelar,
   rutasReveladas,
+  subirImagenFicha,
   type FichaDatos,
   type ItemInventario,
   type Pregunta,
@@ -30,6 +32,8 @@ import { useSesion } from "../lib/sesion";
 import { Ojo } from "../components/Ojo";
 import { Retrato } from "../components/Retrato";
 import { Colores } from "../components/Colores";
+import { CampoTexto } from "../components/TextoDiscord";
+import { BotonImagen, TextoConImagenes } from "../components/Trasfondo";
 
 /* Asistente de raza/clase y selector de conjuros: se cargan aparte, solo en el biombo. */
 const Asistente = lazy(() => import("../components/Asistente"));
@@ -390,7 +394,10 @@ function Editor({
               <h2>{s.titulo}</h2>
               {ojo(s.clave, s.titulo.toLowerCase())}
             </div>
-            <textarea className="campo" rows={4} aria-label={s.titulo} value={typeof datos[s.clave] === "string" ? (datos[s.clave] as string) : ""} onChange={(e) => poner([s.clave], e.target.value)} />
+            {/* Con la barra de formato, imágenes y vista previa: el jugador lo ve igual (si se lo revelas). */}
+            <CampoTexto rows={6} maxLength={8000} valor={typeof datos[s.clave] === "string" ? (datos[s.clave] as string) : ""} cambiar={(v) => poner([s.clave], v)}
+              extra={(meter) => <BotonImagen subir={(im) => subirImagenFicha(jugadorId, im)} meter={meter} />}
+              vista={(t) => <TextoConImagenes texto={t} cargar={imagenFichaMaster} />} />
           </section>
         );
       })}
@@ -532,11 +539,15 @@ function DatosJugador({ jugadorId }: { jugadorId: string }) {
     <details className="pagina plegable" open={!j.activo}>
       <summary>
         <h2>Jugador</h2>
-        <span className="tenue">{j.activo ? "de alta" : "de baja"}</span>
+        <span className="tenue">{j.activo ? (j.pnj ? "PNJ" : "de alta") : "de baja"}</span>
       </summary>
       <div className="nuevo-jugador">
         <input className="campo" aria-label="Nombre del jugador" maxLength={40} value={nombre} onChange={(e) => setNombre(e.target.value)} />
         <Colores valor={color} onCambio={setColor} />
+        <label className="casilla-linea">
+          <input type="checkbox" checked={!!j.pnj} disabled={cambiar.isPending} onChange={(e) => cambiar.mutate({ pnj: e.target.checked })} />
+          {" "}Es un PNJ <span className="tenue-inline">(no sale en la portada, ni en la mesa de combate como PJ, ni en «con quién»; en el biombo, tras el botón PNJs, y en la crónica puedes hablar como él)</span>
+        </label>
         <div className="fila-botones">
           <button className="boton chico" disabled={!tocado || !nombre.trim() || cambiar.isPending} onClick={() => cambiar.mutate({ nombre: nombre.trim(), color })}>
             Guardar

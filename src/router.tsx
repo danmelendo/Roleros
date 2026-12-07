@@ -1,4 +1,4 @@
-import { createHashHistory, createRootRoute, createRoute, createRouter, Outlet } from "@tanstack/react-router";
+import { createHashHistory, createRootRoute, createRoute, createRouter, lazyRouteComponent, Outlet } from "@tanstack/react-router";
 import { Inicio } from "./views/Inicio";
 import { Instalar } from "./views/Instalar";
 import { JugadorLayout } from "./views/Jugador";
@@ -34,6 +34,13 @@ const deJugador = [
   createRoute({ getParentRoute: () => jugador, path: "acciones", component: Acciones }),
   createRoute({ getParentRoute: () => jugador, path: "diario", component: Diario }),
   createRoute({ getParentRoute: () => jugador, path: "cuestionario", component: Cuestionario }),
+  // Campañas que juegan también por escrito (se cargan en diferido).
+  createRoute({ getParentRoute: () => jugador, path: "cronica", component: lazyRouteComponent(() => import("./views/Cronica"), "Cronica") }),
+  createRoute({ getParentRoute: () => jugador, path: "cronica/$hiloId", component: lazyRouteComponent(() => import("./views/HiloJugador"), "HiloJugador") }),
+  createRoute({ getParentRoute: () => jugador, path: "gente", component: lazyRouteComponent(() => import("./views/Gente"), "Gente") }),
+  createRoute({ getParentRoute: () => jugador, path: "tiempo", component: lazyRouteComponent(() => import("./views/TiempoLibre"), "TiempoLibre") }),
+  createRoute({ getParentRoute: () => jugador, path: "reglas", component: lazyRouteComponent(() => import("./views/Reglas"), "Reglas") }),
+  createRoute({ getParentRoute: () => jugador, path: "reglas/$reglaId", component: lazyRouteComponent(() => import("./views/Reglas"), "Reglas") }),
 ];
 
 const rutas = [
@@ -44,6 +51,13 @@ const rutas = [
   // Estáticas: ganan a /master/$jugadorId.
   createRoute({ getParentRoute: () => raiz, path: "/master/acciones", component: MasterAcciones }),
   createRoute({ getParentRoute: () => raiz, path: "/master/combate", component: MasterCombate }),
+  createRoute({ getParentRoute: () => raiz, path: "/master/cronica", component: lazyRouteComponent(() => import("./views/MasterCronica"), "MasterCronica") }),
+  createRoute({ getParentRoute: () => raiz, path: "/master/cronica/$hiloId", component: lazyRouteComponent(() => import("./views/MasterHilo"), "MasterHilo") }),
+  createRoute({ getParentRoute: () => raiz, path: "/master/ritmo", component: lazyRouteComponent(() => import("./views/MasterRitmo"), "MasterRitmo") }),
+  createRoute({ getParentRoute: () => raiz, path: "/master/gente", component: lazyRouteComponent(() => import("./views/MasterGente"), "MasterGente") }),
+  createRoute({ getParentRoute: () => raiz, path: "/master/tiempo", component: lazyRouteComponent(() => import("./views/MasterTiempo"), "MasterTiempo") }),
+  createRoute({ getParentRoute: () => raiz, path: "/master/reglas", component: lazyRouteComponent(() => import("./views/Reglas"), "MasterReglas") }),
+  createRoute({ getParentRoute: () => raiz, path: "/master/ajustes", component: lazyRouteComponent(() => import("./views/MasterAjustes"), "MasterAjustes") }),
   createRoute({ getParentRoute: () => raiz, path: "/master/$jugadorId", component: MasterJugador }),
 ];
 

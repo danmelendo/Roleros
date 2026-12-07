@@ -1,12 +1,18 @@
 import { useEffect } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link, Outlet, useLocation, useNavigate, useParams } from "@tanstack/react-router";
-import { fichaRevelada, listarJugadores, listarPreguntas, misAcciones, misRespuestas } from "../lib/api";
+import { conocidos, fichaRevelada, listarCampanas, listarJugadores, listarPreguntas, marcarVisto, misAcciones, misAvisos, misHilos, misRespuestas } from "../lib/api";
 import { guardarJugador } from "../lib/jugador";
 import { guardarCampana } from "../lib/campana";
 import { nubeConfigurada } from "../lib/supabase";
+import { hiloNuevo } from "../lib/vistos";
+import { gentePorVer } from "../lib/gente";
 import { Retrato } from "../components/Retrato";
 import { AvisoInstalar } from "../components/AvisoInstalar";
+import { CapaTirada } from "../components/TiradaAnimada";
+import { VisorImagenes } from "../components/Imagenes";
+import { AvisoTiempoLibre } from "../components/AvisoTiempoLibre";
+import { AvisoVotacion } from "../components/Votacion";
 
 /* Cuándo vio el jugador sus acciones por última vez: para el punto rojo de
    "el máster te ha contestado". Por móvil, en localStorage. */
@@ -16,6 +22,15 @@ export function marcarAccionesVistas(id: string) {
 }
 function accionesVistas(id: string): string {
   try { return localStorage.getItem(claveVistas(id)) ?? ""; } catch { return ""; }
+}
+
+/* Lo mismo para la crónica: cuándo la miró por última vez. */
+const claveCronica = (id: string) => `roleros:cronica-vista:${id}`;
+export function marcarCronicaVista(id: string) {
+  try { localStorage.setItem(claveCronica(id), new Date().toISOString()); } catch { /* sin almacenamiento */ }
+}
+function cronicaVista(id: string): string {
+  try { return localStorage.getItem(claveCronica(id)) ?? ""; } catch { return ""; }
 }
 
 export function JugadorLayout() {
@@ -39,6 +54,36 @@ export function JugadorLayout() {
 
   const yo = jugadores.data?.find((j) => j.id === jugadorId);
   const campanaId = yo?.campana_id;
+  const campanas = useQuery({ queryKey: ["campanas"], queryFn: listarCampanas, enabled: nubeConfigurada });
+  // Campaña que juega también por escrito: crónica, Quién es quién, tiempo libre, votaciones y reglas.
+  const escrito = !!campanas.data?.find((c) => c.id === campanaId)?.asincrona;
+
+  const avisos = useQuery({
+    queryKey: ["avisos", jugadorId],
+    queryFn: () => misAvisos(jugadorId),
+    enabled: nubeConfigurada && escrito,
+    refetchInterval: 30_000,
+    staleTime: 0,
+  });
+  // Los hilos en los que participa: si en alguno hay algo de otro sin ver, punto en la Crónica.
+  const hilos = useQuery({
+    queryKey: ["mis-hilos", jugadorId],
+    queryFn: () => misHilos(jugadorId),
+    enabled: nubeConfigurada && escrito,
+    refetchInterval: 30_000,
+    staleTime: 0,
+  });
+  // Quién es quién: punto en «Gente» si hay alguien nuevo o una nota de otro sin ver.
+  const gente = useQuery({ queryKey: ["conocidos", jugadorId], queryFn: () => conocidos(jugadorId), enabled: nubeConfigurada && escrito, refetchInterval: 120_000 });
+
+  // Que el máster sepa cuándo entró por última vez (al abrir y al volver a la app).
+  useEffect(() => {
+    if (!nubeConfigurada || !escrito) return;
+    const visto = () => { if (document.visibilityState === "visible") marcarVisto(jugadorId).catch(() => {}); };
+    visto();
+    document.addEventListener("visibilitychange", visto);
+    return () => document.removeEventListener("visibilitychange", visto);
+  }, [jugadorId, escrito]);
   // Al volver a la portada ("Cambiar"), que salgan los jugadores de su campaña.
   useEffect(() => {
     if (campanaId) guardarCampana(campanaId);
@@ -74,19 +119,29 @@ export function JugadorLayout() {
   const enAcciones = pathname.endsWith("/acciones");
   const vistas = accionesVistas(jugadorId);
   const contestadas = !enAcciones && (acciones.data ?? []).some((a) => a.resuelta_at && a.resuelta_at > vistas);
+  // Crónica: te piden una tirada (hasta que la tires), hay algo nuevo de otro en uno de tus hilos
+  // (hasta que lo abras) o el máster te ha cerrado algo desde la última vez.
+  const enCronica = pathname.endsWith("/cronica");
+  const porTirar = avisos.data?.tiradas ?? 0;
+  const novedad = (hilos.data ?? []).some((h) => hiloNuevo(jugadorId, h));
+  const enCronicaPunto = porTirar > 0 || novedad || (!enCronica && !!avisos.data?.resuelta_at && avisos.data.resuelta_at > cronicaVista(jugadorId));
 
   const pestanas = [
     { to: "/j/$jugadorId", nombre: "Ficha", exacta: true },
     { to: "/j/$jugadorId/petate", nombre: "Petate" },
+    { to: "/j/$jugadorId/cronica", nombre: "Crónica", punto: enCronicaPunto, escrito: true },
     { to: "/j/$jugadorId/acciones", nombre: "Acciones", punto: contestadas },
+    { to: "/j/$jugadorId/gente", nombre: "Gente", punto: !pathname.endsWith("/gente") && gentePorVer(jugadorId, gente.data ?? []), escrito: true },
     { to: "/j/$jugadorId/diario", nombre: "Diario" },
     { to: "/j/$jugadorId/cuestionario", nombre: "Cuestionario" },
   ] as const;
-  // Una campaña sin cuestionario no enseña la pestaña.
+  // Una campaña sin cuestionario no enseña la pestaña; una que no juega por escrito, ni Crónica ni Gente.
   const hayCuestionario = !!preguntas.data?.length;
+  const aviso = (to: string) => (to.endsWith("/gente") ? "novedades en Quién es quién" : to.endsWith("/cronica") && porTirar ? "el máster te pide una tirada" : "respuesta nueva");
 
   return (
     <main className="pantalla">
+      {escrito && <CapaTirada />}
       <header className="cabecera fila">
         <div className="quien-soy">
           {completo && <Retrato jugadorId={jugadorId} editable />}
@@ -95,15 +150,19 @@ export function JugadorLayout() {
             <h1 className={nombre ? "" : "desconocido"}>{nombre ?? "¿Quién eres?"}</h1>
           </div>
         </div>
-        <button
-          className="boton chico claro"
-          onClick={() => {
-            guardarJugador(null);
-            navigate({ to: "/" });
-          }}
-        >
-          Cambiar
-        </button>
+        <div className="cabecera-botones">
+          {/* Las reglas, aquí arriba (sin ocupar una pestaña). */}
+          {completo && escrito && <Link to="/j/$jugadorId/reglas" params={{ jugadorId }} className="boton chico claro" activeProps={{ className: "activa" }}>📜 Reglas</Link>}
+          <button
+            className="boton chico claro"
+            onClick={() => {
+              guardarJugador(null);
+              navigate({ to: "/" });
+            }}
+          >
+            Cambiar
+          </button>
+        </div>
       </header>
 
       {!sabido && <p className="tenue-claro">Cargando…</p>}
@@ -112,7 +171,7 @@ export function JugadorLayout() {
       {completo && (
         <>
           <nav className="pestanas" aria-label="Secciones">
-            {pestanas.filter((p) => hayCuestionario || !p.to.endsWith("/cuestionario")).map((p) => (
+            {pestanas.filter((p) => (hayCuestionario || !p.to.endsWith("/cuestionario")) && (escrito || !("escrito" in p))).map((p) => (
               <Link
                 key={p.to}
                 to={p.to}
@@ -122,12 +181,16 @@ export function JugadorLayout() {
                 activeOptions={{ exact: "exacta" in p && p.exacta }}
               >
                 {p.nombre}
-                {"punto" in p && p.punto && <span className="punto" aria-label="respuesta nueva" />}
+                {"punto" in p && p.punto && <span className="punto" aria-label={aviso(p.to)} />}
               </Link>
             ))}
           </nav>
           <AvisoInstalar />
-          <Outlet />
+          {escrito && <AvisoTiempoLibre jugadorId={jugadorId} />}
+          {escrito && <AvisoVotacion jugadorId={jugadorId} />}
+          <VisorImagenes.Provider value={jugadorId}>
+            <Outlet />
+          </VisorImagenes.Provider>
         </>
       )}
     </main>

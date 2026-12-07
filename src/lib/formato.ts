@@ -16,10 +16,22 @@ export const ESTADOS: Record<EstadoAccion, string> = {
   rechazada: "Rechazada",
 };
 
-export function oro(n: number | string | null | undefined): string {
-  const v = Number(n ?? 0);
-  return `${v.toLocaleString("es-ES", { maximumFractionDigits: 2 })} po`;
+/** El oro se guarda en po con decimales (87,63); se enseña en monedas:
+    piezas de oro, de plata (1 po = 10 pp) y de cobre (1 pp = 10 pc). */
+export function monedas(n: number | string | null | undefined): { po: number; pp: number; pc: number } {
+  const cobre = Math.round(Math.abs(Number(n ?? 0)) * 100);
+  return { po: Math.floor(cobre / 100), pp: Math.floor((cobre % 100) / 10), pc: cobre % 10 };
 }
+
+/** "87 po · 6 pp · 3 pc" (sin las que estén a cero). */
+export function oro(n: number | string | null | undefined): string {
+  const { po, pp, pc } = monedas(n);
+  const partes = [po ? `${po.toLocaleString("es-ES")} po` : "", pp ? `${pp} pp` : "", pc ? `${pc} pc` : ""].filter(Boolean);
+  return partes.length ? partes.join(" · ") : "0 po";
+}
+
+/** De monedas a po (lo que se guarda). */
+export const aPo = (po: number, pp: number, pc: number) => Math.round((po + pp / 10 + pc / 100) * 100) / 100;
 
 export function oroConSigno(n: number | string): string {
   const v = Number(n);
