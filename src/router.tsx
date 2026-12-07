@@ -1,4 +1,6 @@
-import { createHashHistory, createRootRoute, createRoute, createRouter, lazyRouteComponent, Outlet } from "@tanstack/react-router";
+import { useLayoutEffect } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { createHashHistory, createRootRoute, createRoute, createRouter, lazyRouteComponent, Outlet, useRouterState } from "@tanstack/react-router";
 import { Inicio } from "./views/Inicio";
 import { Instalar } from "./views/Instalar";
 import { JugadorLayout } from "./views/Jugador";
@@ -12,10 +14,29 @@ import { MasterAcciones } from "./views/MasterAcciones";
 import { MasterJugador } from "./views/MasterJugador";
 import { MasterCombate } from "./views/MasterCombate";
 import { nubeConfigurada } from "./lib/supabase";
+import { listarJugadores } from "./lib/api";
+import { useCampanasGuardadas } from "./lib/campana";
+import { ponerTema, temaDe } from "./lib/tema";
+import { Fondo } from "./components/Fondo";
+
+/** El tema de la campaña de la pantalla: la del jugador en /j/…, la del biombo
+    en /master… y, en la portada, la elegida. */
+function useTema() {
+  const ruta = useRouterState({ select: (s) => s.location.pathname });
+  const guardadas = useCampanasGuardadas();
+  const jugadorId = /^\/j\/([^/]+)/.exec(ruta)?.[1];
+  const js = useQuery({ queryKey: ["jugadores"], queryFn: listarJugadores, enabled: nubeConfigurada && !!jugadorId });
+  const delJugador = js.data?.find((j) => j.id === jugadorId)?.campana_id;
+  const campana = ruta.startsWith("/master") ? guardadas.biombo : jugadorId ? (delJugador ?? guardadas.portada) : guardadas.portada;
+  const tema = temaDe(campana);
+  useLayoutEffect(() => ponerTema(tema), [tema]);
+}
 
 function Layout() {
+  useTema();
   return (
     <div className="shell">
+      <Fondo />
       {!nubeConfigurada && (
         <p className="aviso">Sin conexión configurada: falta el <code>.env</code> con Supabase.</p>
       )}

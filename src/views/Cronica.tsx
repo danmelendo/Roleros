@@ -13,6 +13,7 @@ import { abrirTirada } from "../components/TiradaAnimada";
 import { CampoTexto } from "../components/TextoDiscord";
 import { AVISO_IMAGENES, ElegirImagenes, SOLO_IMAGEN } from "../components/Imagenes";
 import { marcarCronicaVista } from "./Jugador";
+import { usePedirFondo } from "../lib/fondo";
 
 /* La crónica: en cada canal, los hilos abiertos en filas, por actividad (lo
    que se movió último, arriba). Cada hilo se abre aparte (HiloJugador), con
@@ -36,8 +37,9 @@ export function useCanales(campana: string | undefined) {
   return { canales, activos, canal, elegir };
 }
 
-/** Cabecera del canal: el nombre y la descripción. */
+/** Cabecera del canal: el nombre y la descripción. Mientras se ve, el fondo es el del canal (si tiene). */
 export function CabeceraCanal({ canal }: { canal: Canal }) {
+  usePedirFondo(canal);
   return (
     <div className="cabecera-canal">
       <span className="cabecera-canal-nombre"># {canal.nombre}</span>

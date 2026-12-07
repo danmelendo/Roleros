@@ -77,6 +77,7 @@ Para montar la base desde cero, en este orden:
 1. Las de aquí hasta [20261201000000_campanas.sql](migrations/20261201000000_campanas.sql).
 2. Todas las de la Hermandad, en orden.
 3. [20270112000000_por_escrito.sql](migrations/20270112000000_por_escrito.sql): `ajustar_campana()` (el interruptor de Configuración en el biombo) y los avisos push de las acciones entre sesiones. Usa `encolar_aviso`, `nombre_pj` y `campana_de`, de la Hermandad.
+4. [20270113000000_fondos_canal.sql](migrations/20270113000000_fondos_canal.sql): la imagen de fondo de cada canal de la crónica (`canales_fondo`, `canales.fondo_v` y `get_fondo_canal()`). Usa `es_master_de` y `campana_de_canal`, de la Hermandad.
 
 Todas son idempotentes. Si una migración de la Hermandad redefine una función que también se define aquí (o al revés), gana la última que se aplique: revisa las dos antes de tocarla.
 

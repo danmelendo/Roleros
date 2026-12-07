@@ -23,10 +23,88 @@ function Seccion({ titulo, vacia, children }: { titulo: string; vacia: boolean; 
   );
 }
 
-function Cuerpo({ f, jugadorId }: { f: FichaDatos; jugadorId: string }) {
+function Pg({ f }: { f: FichaDatos }) {
+  const pg = esObjeto(f.pg) ? f.pg : {};
+  const max = typeof pg.max === "number" ? pg.max : 0;
+  const act = typeof pg.actual === "number" ? pg.actual : max;
   return (
     <>
-      {ESQUEMA.map((s) => {
+      <p className="pg">
+        <span className="pg-actual">{act}</span>
+        <span className="pg-max">/ {max}</span>
+      </p>
+      <span className="barra vida">
+        <span style={{ width: `${max ? Math.max(0, Math.min(100, (act / max) * 100)) : 0}%` }} />
+      </span>
+    </>
+  );
+}
+
+type Grupo = Extract<(typeof ESQUEMA)[number], { tipo: "grupo" }>;
+
+function Casillas({ s, f }: { s: Grupo; f: FichaDatos }) {
+  const g = esObjeto(f[s.clave]) ? (f[s.clave] as Record<string, unknown>) : null;
+  return (
+    <div className={`casillas ${s.mod ? "atributos" : ""}`}>
+      {s.campos.map((c) => {
+        const v = g?.[c.clave];
+        const m = s.mod ? modificador(v) : null;
+        return (
+          <div key={c.clave} className={`casilla ${v === undefined ? "vacia" : ""}`} title={c.etiqueta}>
+            <span className="casilla-nombre">{c.corta ?? c.etiqueta}</span>
+            <span className="casilla-valor">{v === undefined ? <Olvido /> : mostrar(v, c.signo)}</span>
+            {s.mod && <span className="casilla-mod">{m === null ? "" : conSigno(m)}</span>}
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+const ATRIBUTOS = ESQUEMA.find((s): s is Grupo => s.tipo === "grupo" && s.clave === "atributos")!;
+
+/* Arriba, como en la Hermandad: el retrato grande a la izquierda (con los PG
+   debajo, que se ven siempre) y los atributos a la derecha. */
+function Cabeza({ f, jugadorId }: { f: FichaDatos; jugadorId: string }) {
+  return (
+    <section className="pagina ficha-cabeza">
+      <div className="ficha-cabeza-izq">
+        <Retrato jugadorId={jugadorId} editable lamina />
+        <div className="ficha-cabeza-pg">
+          <span className="etiqueta">Puntos de golpe</span>
+          <Pg f={f} />
+        </div>
+      </div>
+      <div className="ficha-cabeza-der">
+        <h2>{ATRIBUTOS.titulo}</h2>
+        <Casillas s={ATRIBUTOS} f={f} />
+      </div>
+    </section>
+  );
+}
+
+/* La descripción de un rasgo, dote o conjuro, legible: un párrafo por línea y
+   las etiquetas de las reglas («Beneficio:», «Normal:», «Especial:»…) en negrita. */
+const ETIQUETA = /^([A-ZÁÉÍÓÚÑ][A-Za-zÁÉÍÓÚÑáéíóúñü/() ]{1,30}):\s+/;
+function Descripcion({ texto }: { texto: string }) {
+  const parrafos = texto.split(/\n+/).map((l) => l.trim()).filter(Boolean);
+  return (
+    <div className="entrada-texto">
+      {parrafos.map((l, i) => {
+        const m = ETIQUETA.exec(l);
+        return <p key={i}>{m ? <><b>{m[1]}:</b> {l.slice(m[0].length)}</> : l}</p>;
+      })}
+    </div>
+  );
+}
+
+function Cuerpo({ f, jugadorId, fuera = [] }: { f: FichaDatos; jugadorId: string; fuera?: string[] }) {
+  // Con ficha secreta lo que falta es olvido; sin ella, simplemente no está apuntado.
+  const secreta = useCampanaDe(jugadorId).campana?.ficha_secreta !== false;
+  const hueco = <p className="hueco">{secreta ? "No lo recuerdas." : "Nada apuntado."}</p>;
+  return (
+    <>
+      {ESQUEMA.filter((s) => !("clave" in s) || !fuera.includes(s.clave)).map((s) => {
         if (s.tipo === "identidad") {
           const alguna = s.campos.some((c) => f[c.clave] !== undefined);
           return (
@@ -44,39 +122,17 @@ function Cuerpo({ f, jugadorId }: { f: FichaDatos; jugadorId: string }) {
         }
 
         if (s.tipo === "pg") {
-          const pg = esObjeto(f.pg) ? f.pg : {};
-          const max = typeof pg.max === "number" ? pg.max : 0;
-          const act = typeof pg.actual === "number" ? pg.actual : max;
           return (
             <Seccion key="pg" titulo={s.titulo} vacia={false}>
-              <p className="pg">
-                <span className="pg-actual">{act}</span>
-                <span className="pg-max">/ {max}</span>
-              </p>
-              <span className="barra vida">
-                <span style={{ width: `${max ? Math.max(0, Math.min(100, (act / max) * 100)) : 0}%` }} />
-              </span>
+              <Pg f={f} />
             </Seccion>
           );
         }
 
         if (s.tipo === "grupo") {
-          const g = esObjeto(f[s.clave]) ? (f[s.clave] as Record<string, unknown>) : null;
           return (
-            <Seccion key={s.clave} titulo={s.titulo} vacia={!g}>
-              <div className={`casillas ${s.mod ? "atributos" : ""}`}>
-                {s.campos.map((c) => {
-                  const v = g?.[c.clave];
-                  const m = s.mod ? modificador(v) : null;
-                  return (
-                    <div key={c.clave} className={`casilla ${v === undefined ? "vacia" : ""}`} title={c.etiqueta}>
-                      <span className="casilla-nombre">{c.corta ?? c.etiqueta}</span>
-                      <span className="casilla-valor">{v === undefined ? <Olvido /> : mostrar(v, c.signo)}</span>
-                      {s.mod && <span className="casilla-mod">{m === null ? "" : conSigno(m)}</span>}
-                    </div>
-                  );
-                })}
-              </div>
+            <Seccion key={s.clave} titulo={s.titulo} vacia={!esObjeto(f[s.clave])}>
+              <Casillas s={s} f={f} />
             </Seccion>
           );
         }
@@ -92,9 +148,7 @@ function Cuerpo({ f, jugadorId }: { f: FichaDatos; jugadorId: string }) {
           const alguna = filas.some(({ k }) => esObjeto(hab[k]));
           return (
             <Seccion key={s.clave} titulo={s.titulo} vacia={!alguna}>
-              {!alguna ? (
-                <p className="hueco">No lo recuerdas.</p>
-              ) : (
+              {!alguna ? hueco : (
                 <ul className="habilidades">
                   {filas.map(({ k, def }) => {
                     const h = esObjeto(hab[k]) ? (hab[k] as DatosHabilidad) : null;
@@ -121,15 +175,25 @@ function Cuerpo({ f, jugadorId }: { f: FichaDatos; jugadorId: string }) {
           const items = ordenados(f[s.clave]).map(([, it]) => it);
           return (
             <Seccion key={s.clave} titulo={s.titulo} vacia={items.length === 0}>
-              {items.length === 0 ? (
-                <p className="hueco">No lo recuerdas.</p>
-              ) : (
+              {items.length === 0 ? hueco : (
                 <ul className="entradas">
                   {items.map((it, i) => (
                     <li key={i}>
-                      <span className="entrada-nombre">{it.nombre || "—"}</span>
-                      {typeof it.total === "number" && <span className="cifra"> {conSigno(it.total)}</span>}
-                      {it.texto && <p className="entrada-texto">{it.texto}</p>}
+                      {/* Solo el nombre; la descripción, al tocarlo (si no, la ficha sería enorme). */}
+                      {it.texto ? (
+                        <details className="entrada">
+                          <summary>
+                            <span className="entrada-nombre">{it.nombre || "—"}</span>
+                            {typeof it.total === "number" && <span className="cifra"> {conSigno(it.total)}</span>}
+                          </summary>
+                          <Descripcion texto={it.texto} />
+                        </details>
+                      ) : (
+                        <>
+                          <span className="entrada-nombre">{it.nombre || "—"}</span>
+                          {typeof it.total === "number" && <span className="cifra"> {conSigno(it.total)}</span>}
+                        </>
+                      )}
                     </li>
                   ))}
                 </ul>
@@ -144,7 +208,7 @@ function Cuerpo({ f, jugadorId }: { f: FichaDatos; jugadorId: string }) {
             {/* Con formato (negrita, cursiva, títulos, listas…) y sus imágenes. */}
             {typeof t === "string" && t
               ? <TextoConImagenes texto={t} capitular cargar={(id) => imagenFichaJugador(jugadorId, id)} />
-              : <p className="hueco">No lo recuerdas.</p>}
+              : hueco}
           </Seccion>
         );
       })}
@@ -185,5 +249,12 @@ export function Ficha() {
   if (!nubeConfigurada) return <Cuerpo f={{}} jugadorId={jugadorId} />;
   if (ficha.error) return <p className="error-claro">{ficha.error.message}</p>;
   if (!ficha.isSuccess) return <p className="tenue-claro">Cargando…</p>;
-  return ficha.data ? <Cuerpo f={ficha.data} jugadorId={jugadorId} /> : <Espera jugadorId={jugadorId} />;
+  return ficha.data ? (
+    <>
+      <Cabeza f={ficha.data} jugadorId={jugadorId} />
+      <Cuerpo f={ficha.data} jugadorId={jugadorId} fuera={["pg", "atributos"]} />
+    </>
+  ) : (
+    <Espera jugadorId={jugadorId} />
+  );
 }

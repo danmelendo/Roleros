@@ -40,13 +40,16 @@ src/
   lib/formato.ts        tipos de acción, oro, fechas relativas
   lib/sesion.ts         useSesion(): sesión + es_master()
   lib/jugador.ts        jugador elegido en localStorage
-  lib/campana.ts        campaña elegida en localStorage (la de la portada y, aparte, la del biombo: campanaMaster())
+  lib/campana.ts        campaña elegida en localStorage (la de la portada y, aparte, la del biombo: campanaMaster()); useCampanasGuardadas() avisa al cambiarla
+  lib/tema.ts           tema de cada campaña en <html data-tema> (libro antiguo o niebla); lo afina useTema() en router.tsx
+  lib/fondo.ts          el fondo que pide la pantalla (la crónica, el de su canal)
   lib/usarCampana.ts    useCampanaDe(jugador), usePersonajes(campaña), usePnjs(campaña): la campaña de cada pantalla
   lib/cronica.ts · tiradas.ts · vistos.ts · verUltima.ts · gente.ts · tiempo.ts · discordmd.ts   crónica, tiradas (yaTirada), «nuevo», Quién es quién, tiempo libre, texto con formato
   lib/push.ts           avisos push (clave VAPID pública; la Edge Function `push` es de la Hermandad)
   lib/reglas/           datos del Manual básico de PF1e (razas, clases 1-5, conjuros 0-3, dotes, equipo) y aplicar() del asistente
   components/Asistente.tsx  asistente de raza/clase y selectores de conjuros, dotes y equipo (lazy: solo se descarga en el biombo)
   components/Ojo.tsx    interruptor de revelado
+  components/Fondo.tsx  imagen de fondo a pantalla completa: la general (assets/fondos/general.webp) o la del canal
   components/Retrato.tsx  retrato redondo; reduce la foto en el cliente antes de subirla
   components/           y lo de jugar por escrito: Publicacion, TiradaAnimada, TextoDiscord (formato), Trasfondo (texto con imágenes), Votacion, Espera, Imagenes, Avisos…
   views/Jugador.tsx     cabecera y pestañas del jugador (+ puntos de "el máster te ha contestado" en Acciones y Crónica)
@@ -115,10 +118,26 @@ supabase/seeds/         cuestionario (las preguntas, sin trama)
   - la navegación va con `cache: "no-cache"` (GitHub Pages manda `max-age=600` y si no se servía un `index.html` viejo);
   - si cambias su estrategia, sube `VERSION`.
 
-## Aspecto: libro antiguo
+## Aspecto: libro antiguo (y niebla en Olvidados)
 
-- **Fondo de cuero (`--cuero`) y tarjetas de pergamino (`.pagina`)**, con tinta parda y títulos en rojo de rúbrica.
-- **Fuentes servidas desde la app** (`@fontsource`, subconjunto latin): Cinzel (títulos, etiquetas y botones), EB Garamond (texto) y UnifrakturMaguntia (solo el título y la capitular del trasfondo). No metas Google Fonts por URL.
+- **Tarjetas de pergamino (`.pagina`)**, con tinta parda y títulos en rojo de rúbrica, sobre la imagen de fondo.
+- **Botones, pestañas y letra, como en la Hermandad** (Dan, 2026-12-07):
+  - botones de lacre (`--lacre`);
+  - pestañas en una tabla de madera, todas a la vista y sin scroll (la letra va con `clamp()`);
+  - Cinzel nunca por debajo de 0,7 rem.
+- **Fondo = una imagen a pantalla completa** ([Fondo.tsx](src/components/Fondo.tsx)), oscurecida (`--velo`) para que se lea encima:
+  - Va en un `div` fijo dentro de `.shell`, no con `background-attachment: fixed`, que iOS no respeta.
+  - La general es [src/assets/fondos/general.webp](src/assets/fondos/general.webp) (WebP de 1672 × 941). `FOCO_GENERAL` dice qué franja se ve en un móvil en vertical.
+  - **Cada canal de la crónica puede tener la suya**: la sube el máster en Configuración y va a la tabla `canales_fondo` (data URL), nunca al repositorio. `canales.fondo_v` dice si tiene y cuándo cambió.
+  - La pide la cabecera del canal y el hilo (`usePedirFondo`).
+- **Tema por campaña** ([lib/tema.ts](src/lib/tema.ts), `<html data-tema>`):
+  - Sin tema, el libro antiguo.
+  - Olvidados lleva `niebla`: oscura y de misterio (noche violácea, hojas de pizarra, tinta de hueso, rúbrica carmesí, luz de luna y jirones de niebla que se mueven).
+  - Los colores salen de variables (`:root` y el bloque `[data-tema="niebla"]` al final de styles.css); los tonos derivados, con `color-mix()`. **No metas colores fijos** en la hoja: usa una variable o no se verá bien en las dos.
+  - La campaña de cada pantalla: la del jugador en `/j/…`, la del biombo en `/master…` y la elegida en la portada. `main.tsx` lo pone antes de pintar para que no parpadee.
+  - La mesa de combate (Shadow DOM) tiene sus propias variables y no cambia.
+- **Ficha del jugador como en la Hermandad**: arriba, el retrato grande con los PG debajo y los atributos al lado; los rasgos, dotes y conjuros, plegados (la descripción, al tocarlos).
+- **Fuentes servidas desde la app** (`@fontsource`, subconjunto latin): Cinzel (títulos, etiquetas y botones), Alegreya (texto, a 17 px, la de la Hermandad: la EB Garamond de antes se leía mal en el móvil) y UnifrakturMaguntia (solo el título y la capitular del trasfondo). No metas Google Fonts por URL.
 - **Márgenes seguros:** `.shell` deja `--hueco-abajo` (zona segura + 88 px) bajo el último botón, porque la barra flotante de Safari y la de gestos de Android tapan la página sin contar como zona segura. Lo fijo abajo usa `var(--sb)`.
 - **Todas las tarjetas pesan lo mismo:** lo no revelado se marca con "?" dentro, sin apagar la tarjeta. Dan pidió que ninguna destaque sobre las demás y que todo sea compacto.
 
@@ -127,6 +146,7 @@ supabase/seeds/         cuestionario (las preguntas, sin trama)
 **Hecho**
 - **Jugador:** cuestionario, ficha (solo lo revelado; el trasfondo, con formato e imágenes), petate, acciones entre sesiones, diario, retrato y avisos push.
 - **Por escrito** (traído de la Hermandad el 2026-12-07, **sin Discord ni Foundry**: Roleros es presencial): crónica en hilos con tiradas del servidor, ritmo y plazos, memoria del hilo, Quién es quién, tiempo libre, votaciones con plazo y reglas de PF1e.
+- **Aspecto** (2026-12-07): botones, pestañas, letra y ficha como en la Hermandad; imagen de fondo general y una por canal de la crónica; tema de niebla en Olvidados.
 - **Biombo:**
   - Despejado: arriba lo pendiente (crónica, ritmo, tiempo libre, votaciones, acciones), luego las fichas y los PNJ, las baldosas y Configuración.
   - Fichas con formulario, ojo de revelado y la tabla de las 35 habilidades.

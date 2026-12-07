@@ -336,7 +336,7 @@ export async function respuestasDe(jugadorId: string): Promise<RespuestaMaster[]
 
 /* ------------------------------------------- mesa asíncrona: crónica ---- */
 
-export type Canal = { id: number; campana_id: string; nombre: string; descripcion: string | null; orden: number; activo: boolean; tablon: boolean; escena: string | null; musica: string | null };
+export type Canal = { id: number; campana_id: string; nombre: string; descripcion: string | null; orden: number; activo: boolean; tablon: boolean; escena: string | null; musica: string | null; fondo_v?: string | null };
 export type Efecto = { jugador: string; nombre: string; oro: number | null; recibe: { item: string; cantidad: number; de?: string }[] };
 export type Publicacion = {
   id: number;
@@ -612,6 +612,18 @@ export async function tirarEnPublicacion(id: number, que: string, modo: "d20" | 
 export async function guardarCanal(c: Partial<Canal> & { campana_id: string; nombre: string }): Promise<void> {
   if (c.id) ok(await supabase.from("canales").update(c).eq("id", c.id));
   else ok(await supabase.from("canales").insert(c));
+}
+
+/* Fondo del canal: una imagen que sube el máster (tabla canales_fondo). En
+   canales.fondo_v, cuándo cambió (null: sin fondo). */
+export async function fondoCanal(canal: number): Promise<string | null> {
+  return ok(await supabase.rpc("get_fondo_canal", { p_canal: canal })) ?? null;
+}
+export async function ponerFondoCanal(canal: number, imagen: string): Promise<void> {
+  ok(await supabase.from("canales_fondo").upsert({ canal_id: canal, imagen, updated_at: new Date().toISOString() }));
+}
+export async function quitarFondoCanal(canal: number): Promise<void> {
+  ok(await supabase.from("canales_fondo").delete().eq("canal_id", canal));
 }
 
 /** Pendientes de la crónica por jugador (para la portada del biombo). */

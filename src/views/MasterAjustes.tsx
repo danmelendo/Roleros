@@ -5,6 +5,7 @@ import {
   ajustarCampana,
   borrarPnj,
   crearJugador,
+  fondoCanal,
   guardarCanal,
   guardarPnj,
   listarCampanas,
@@ -12,6 +13,8 @@ import {
   listarJugadores,
   nombrePj,
   pnjsMaster,
+  ponerFondoCanal,
+  quitarFondoCanal,
   type Campana,
   type Canal,
   type Jugador,
@@ -21,6 +24,7 @@ import { campanaMaster } from "../lib/campana";
 import { useSesion } from "../lib/sesion";
 import { Avisos } from "../components/Avisos";
 import { Colores, COLORES } from "../components/Colores";
+import { reducirImagen } from "../components/Imagenes";
 import { usePnjsConFicha } from "../components/QuienHabla";
 
 /* Configuración (/master/ajustes): lo que se toca de vez en cuando, fuera del
@@ -125,6 +129,34 @@ function PnjsCanal({ canal }: { canal: number }) {
   );
 }
 
+/** El fondo del canal en la crónica: una imagen que sube el máster (se reduce en el
+    navegador y va a la base de datos). Sin él, sale el fondo general de la app. */
+function FondoCanal({ c }: { c: Canal }) {
+  const qc = useQueryClient();
+  const imagen = useQuery({ queryKey: ["fondo-canal", c.id, c.fondo_v], queryFn: () => fondoCanal(c.id), enabled: !!c.fondo_v, staleTime: Infinity });
+  const cambiar = useMutation({
+    mutationFn: async (file: File | null) => (file ? ponerFondoCanal(c.id, (await reducirImagen(file)).datos) : quitarFondoCanal(c.id)),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["canales"] }),
+  });
+  return (
+    <div>
+      <span className="etiqueta">Fondo en la crónica</span>
+      <div className="fondo-canal">
+        <span className="fondo-canal-muestra" style={imagen.data ? { backgroundImage: `url(${imagen.data})` } : undefined} />
+        <label className="boton chico secundario">
+          {cambiar.isPending ? "Subiendo…" : c.fondo_v ? "Cambiar" : "Poner imagen"}
+          <input type="file" accept="image/*" hidden disabled={cambiar.isPending}
+            onChange={(e) => { const file = e.target.files?.[0]; e.target.value = ""; if (file) cambiar.mutate(file); }} />
+        </label>
+        {c.fondo_v
+          ? <button type="button" className="boton chico secundario" disabled={cambiar.isPending} onClick={() => cambiar.mutate(null)}>Quitar</button>
+          : <span className="nota">Sin imagen propia: sale la general.</span>}
+      </div>
+      {cambiar.error && <p className="error">{cambiar.error.message}</p>}
+    </div>
+  );
+}
+
 function FilaCanal({ campana, c }: { campana: string; c?: Canal }) {
   const qc = useQueryClient();
   const [nombre, setNombre] = useState(c?.nombre ?? "");
@@ -153,6 +185,7 @@ function FilaCanal({ campana, c }: { campana: string; c?: Canal }) {
         </div>
         {guardar.error && <p className="error">{guardar.error.message}</p>}
       </form>
+      {c && <FondoCanal c={c} />}
       {c && <PnjsCanal canal={c.id} />}
     </div>
   );

@@ -39,6 +39,7 @@ import { EscenaMaster } from "../components/EscenaHilo";
 import { SaltarAlFinal } from "../components/FilaHilo";
 import { ultimaRespuesta } from "./HiloJugador";
 import { aNueva, CamposVotacion, useVotacionesMaster, VotacionesCtx, votacionLista, votacionVacia, type CamposVot } from "../components/Votacion";
+import { usePedirFondo } from "../lib/fondo";
 
 // El catálogo del Manual básico se descarga solo al abrirlo.
 const SelectorEquipo = lazy(() => import("../components/Asistente").then((m) => ({ default: m.SelectorEquipo })));
@@ -392,6 +393,7 @@ export function MasterHilo() {
   const jugadores = usePersonajesMaster(esMaster);
   const { activos } = useCanales(campanaMaster());
   const canal = activos.find((c) => c.id === datos.data?.raiz.canal_id);
+  usePedirFondo(canal);
   const [modo, setModo] = useState<null | "tirada" | "contestar" | "resultado" | "votacion">(null);
   // «Resultado» abierto desde una tirada concreta: el formulario sale debajo de ella.
   const [deTirada, setDeTirada] = useState<number | null>(null);

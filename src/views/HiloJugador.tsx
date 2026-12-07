@@ -17,6 +17,7 @@ import { EscenaVista } from "../components/EscenaHilo";
 import { EsperaJugador } from "../components/Espera";
 import { SaltarAlFinal } from "../components/FilaHilo";
 import { useVotacionesJugador, VotacionesCtx } from "../components/Votacion";
+import { usePedirFondo } from "../lib/fondo";
 
 /* Un hilo, entero y en orden: la publicación que lo abre y todo lo que ha
    pasado después (tiradas pedidas, respuestas del máster y de los jugadores).
@@ -135,6 +136,7 @@ export function HiloJugador() {
   });
   const { activos } = useCanales(useCampanaDe(jugadorId).id);
   const canal = activos.find((c) => c.id === datos.data?.raiz.canal_id);
+  usePedirFondo(canal);
 
   // Devuelve la promesa: el botón sigue «Tirando…» hasta que el resultado ya está en el hilo.
   const refrescar = () =>
