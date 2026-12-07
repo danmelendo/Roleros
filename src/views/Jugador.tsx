@@ -130,13 +130,14 @@ export function JugadorLayout() {
     { to: "/j/$jugadorId", nombre: "Ficha", exacta: true },
     { to: "/j/$jugadorId/petate", nombre: "Petate" },
     { to: "/j/$jugadorId/cronica", nombre: "Crónica", punto: enCronicaPunto, escrito: true },
-    { to: "/j/$jugadorId/acciones", nombre: "Acciones", punto: contestadas },
+    { to: "/j/$jugadorId/acciones", nombre: "Acciones", punto: contestadas, mesa: true },
     { to: "/j/$jugadorId/gente", nombre: "Gente", punto: !pathname.endsWith("/gente") && gentePorVer(jugadorId, gente.data ?? []), escrito: true },
     { to: "/j/$jugadorId/diario", nombre: "Diario" },
-    { to: "/j/$jugadorId/cuestionario", nombre: "Cuestionario" },
   ] as const;
-  // Una campaña sin cuestionario no enseña la pestaña; una que no juega por escrito, ni Crónica ni Gente.
-  const hayCuestionario = !!preguntas.data?.length;
+  /* Una campaña que no juega por escrito no tiene Crónica ni Gente; una que sí, no tiene
+     Acciones (la crónica las sustituye; la ruta sigue para los avisos antiguos). El
+     cuestionario no tiene pestaña: va al final de la ficha. */
+  const visible = (p: (typeof pestanas)[number]) => ("escrito" in p ? escrito : "mesa" in p ? !escrito : true);
   const aviso = (to: string) => (to.endsWith("/gente") ? "novedades en Quién es quién" : to.endsWith("/cronica") && porTirar ? "el máster te pide una tirada" : "respuesta nueva");
 
   return (
@@ -171,7 +172,7 @@ export function JugadorLayout() {
       {completo && (
         <>
           <nav className="pestanas" aria-label="Secciones">
-            {pestanas.filter((p) => (hayCuestionario || !p.to.endsWith("/cuestionario")) && (escrito || !("escrito" in p))).map((p) => (
+            {pestanas.filter(visible).map((p) => (
               <Link
                 key={p.to}
                 to={p.to}

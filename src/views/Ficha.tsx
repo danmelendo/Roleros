@@ -5,6 +5,7 @@ import { fichaRevelada, imagenFichaJugador, type FichaDatos } from "../lib/api";
 import { Retrato } from "../components/Retrato";
 import { TextoConImagenes } from "../components/Trasfondo";
 import { OrdenesPermanentes } from "../components/Ordenes";
+import { CuestionarioFicha } from "./Cuestionario";
 import { useCampanaDe } from "../lib/usarCampana";
 import { copiasDe, ESQUEMA, esObjeto, HABILIDADES, modificador, mostrar, conSigno, ordenados, type DatosHabilidad } from "../lib/ficha";
 import { nubeConfigurada } from "../lib/supabase";
@@ -213,6 +214,7 @@ function Cuerpo({ f, jugadorId, fuera = [] }: { f: FichaDatos; jugadorId: string
         );
       })}
       <Ordenes jugadorId={jugadorId} />
+      <CuestionarioFicha jugadorId={jugadorId} />
     </>
   );
 }
@@ -255,6 +257,9 @@ export function Ficha() {
       <Cuerpo f={ficha.data} jugadorId={jugadorId} fuera={["pg", "atributos"]} />
     </>
   ) : (
-    <Espera jugadorId={jugadorId} />
+    <>
+      <Espera jugadorId={jugadorId} />
+      <CuestionarioFicha jugadorId={jugadorId} />
+    </>
   );
 }

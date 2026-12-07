@@ -67,20 +67,23 @@ supabase/seeds/         cuestionario (las preguntas, sin trama)
   - El jugador lee por RPC (`get_ficha_revelada`, `get_mi_petate`, `get_mis_acciones`, `get_mis_respuestas`, `get_mi_diario`, `get_retrato`).
   - No añadas `select` a `fichas`, `inventario`, `acciones_offrol`, `diario` ni `retratos` en código del jugador.
 - **Campañas:** tabla `campanas` (lectura pública de las activas). La portada pregunta primero la campaña y luego el jugador; con una sola campaña activa se salta la pregunta.
-  - Cada jugador (`jugadores.campana_id`) y cada pregunta (`cuestionario_preg.campana_id`) es de una campaña. El cuestionario y la puerta de la ficha solo cuentan las preguntas de la campaña del jugador; una campaña sin preguntas no enseña la pestaña.
+  - Cada jugador (`jugadores.campana_id`) y cada pregunta (`cuestionario_preg.campana_id`) es de una campaña. El cuestionario y la puerta de la ficha solo cuentan las preguntas de la campaña del jugador; una campaña sin preguntas no lo enseña.
   - El biombo tiene su propia campaña elegida (`roleros:campana-biombo`): jugadores, acciones y mesa de combate son solo de esa.
   - El bestiario y la mesa de combate (localStorage) todavía no se separan por campaña.
 - **Jugadores:** el máster los da de alta desde el biombo (`crearJugador`), dentro de la campaña elegida. El id es un slug del nombre (`maria-jose`) y no se cambia nunca: todas las tablas cuelgan de él.
   - Nombre y color se editan en la página del jugador (`cambiarJugador`).
   - Dar de baja es `activo = false`, nunca borrar: desaparece de la portada, las RPC del jugador le rechazan y el móvil que lo tenía elegido vuelve a la portada.
 - **Primero el cuestionario:** mientras el jugador no haya respondido todas las preguntas activas, `JugadorLayout` solo enseña el cuestionario (sin pestañas ni retrato) y redirige ahí cualquier otra ruta. Ojo: añadir una pregunta nueva vuelve a cerrar la app a quien no la haya respondido.
+  - Después no tiene pestaña: va plegado al final de la ficha (`CuestionarioFicha`), también mientras espera la ficha, para releerlo o cambiar respuestas.
 - **La ficha tiene puerta:** `get_ficha_revelada` devuelve `null` mientras el jugador no haya respondido todas las preguntas activas o la ficha no tenga `asignada = true` (el tick del biombo). El cliente solo decide qué mensaje de espera enseña; la puerta es del servidor.
 - **Escrituras de `anon` solo por funciones `security definer` que validan lo que reciben:** `enviar_respuesta`, `crear_accion` (máximo 10 pendientes), `retirar_accion` (solo si está pendiente), `escribir_diario` / `borrar_diario` (máximo 300 entradas) y `poner_retrato` (data URL de imagen, ≤ 400 KB). Ninguna política de `insert` para `anon`.
 - **Campañas por escrito (`campanas.asincrona`)**: además de la mesa, se juega entre sesiones.
   - El jugador tiene Crónica y Gente (pestañas), Reglas (arriba), tiempo libre (desde el petate) y votaciones; el biombo, sus contadores y baldosas. Sin `asincrona` no sale nada de eso y las RPC lo rechazan (`campana_asincrona`).
   - En la crónica **sí tira el servidor** (con la ficha guardada). La mesa de combate sigue sin dados.
   - Canales y PNJ de cada canal, en Configuración (`/master/ajustes`). Las fichas de PNJ son jugadores con `pnj = true` (se marca en su página): no salen en la portada ni en la mesa de combate, y el máster habla como ellos en la crónica.
-  - Las acciones entre sesiones siguen en todas las campañas, con aviso push al máster al llegar y al jugador al contestarlas (trigger `accion_avisos`).
+  - **Con crónica no hay acciones entre sesiones** (Dan, 2026-12-07: la crónica las sustituye). El jugador no tiene la pestaña Acciones y el biombo solo enseña su contador si quedara alguna por responder; la ruta sigue, para los avisos antiguos.
+  - En las campañas solo de mesa, las acciones siguen, con aviso push al máster al llegar y al jugador al contestarlas (trigger `accion_avisos`).
+  - Pestañas del jugador: Ficha, Petate, Crónica, Gente y Diario por escrito; Ficha, Petate, Acciones y Diario en mesa.
 - **Ficha secreta (`campanas.ficha_secreta`)**: el jugador solo conoce de su ficha lo revelado, **también fuera de ella**. Sin ella, `get_ficha_revelada` da la ficha entera.
   - Lo hace el servidor: `nombre_pj` (el autor en la crónica, hasta revelar `nombre`), `ve_tirada` (sin bonificador ni total: `tirada = null` con `tirada_oculta`, o `oculta` en `tirar_peticion`), `get_imagen_ficha` (solo imágenes del trasfondo revelado) y el tiempo libre.
   - En el cliente, «ya tirada» es `yaTirada(p)`, nunca `p.tirada !== null`. En el tiempo libre, con ficha secreta se puede elegir cualquier habilidad (sin ver su bonificador).

@@ -149,15 +149,19 @@ export function Master() {
               <Pendientes campana={campana.id} />
             </Suspense>
           )}
-          <Link to="/master/acciones" className={`pagina contador ${pendientes ? "hay" : ""}`}>
-            <span className="contador-num">{pendientes}</span>
-            <span>
-              <span className="jugador-nombre">Acciones entre sesiones</span>
-              <span className="jugador-meta">
-                {pendientes === 0 ? "Nada por responder" : pendientes === 1 ? "1 acción por responder" : `${pendientes} acciones por responder`}
+          {/* Con crónica, las acciones entre sesiones sobran (el jugador ya no tiene la pestaña):
+              solo sale si quedara alguna por responder. */}
+          {(!campana.asincrona || pendientes > 0) && (
+            <Link to="/master/acciones" className={`pagina contador ${pendientes ? "hay" : ""}`}>
+              <span className="contador-num">{pendientes}</span>
+              <span>
+                <span className="jugador-nombre">Acciones entre sesiones</span>
+                <span className="jugador-meta">
+                  {pendientes === 0 ? "Nada por responder" : pendientes === 1 ? "1 acción por responder" : `${pendientes} acciones por responder`}
+                </span>
               </span>
-            </span>
-          </Link>
+            </Link>
+          )}
 
           <h2 className="reglas-campo-titulo">Fichas</h2>
           <div className="lista">

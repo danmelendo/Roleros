@@ -4,7 +4,7 @@ import { useParams } from "@tanstack/react-router";
 import { enviarRespuesta, listarJugadores, listarPreguntas, misRespuestas, type Pregunta } from "../lib/api";
 import { nubeConfigurada } from "../lib/supabase";
 
-function PreguntaCard({ jugadorId, p, guardada }: { jugadorId: string; p: Pregunta; guardada?: string }) {
+function PreguntaCard({ jugadorId, p, guardada, suelta = false }: { jugadorId: string; p: Pregunta; guardada?: string; suelta?: boolean }) {
   const qc = useQueryClient();
   // La caja es solo para texto libre: si la respuesta guardada es una opción, empieza vacía.
   const [texto, setTexto] = useState(guardada && !p.opciones.includes(guardada) ? guardada : "");
@@ -18,7 +18,7 @@ function PreguntaCard({ jugadorId, p, guardada }: { jugadorId: string; p: Pregun
   const conOpciones = p.opciones.length > 0;
 
   return (
-    <section className="tarjeta">
+    <section className={suelta ? "pregunta-suelta" : "tarjeta"}>
       <h2 className="pregunta">{p.texto}</h2>
       {conOpciones && (
         <div className="lista">
@@ -63,9 +63,8 @@ function PreguntaCard({ jugadorId, p, guardada }: { jugadorId: string; p: Pregun
   );
 }
 
-export function Cuestionario() {
-  const { jugadorId } = useParams({ from: "/j/$jugadorId" });
-  // Las preguntas son las de la campaña del jugador (la lista ya la ha pedido JugadorLayout).
+/** Las preguntas de la campaña del jugador y sus respuestas (las listas ya las ha pedido JugadorLayout). */
+function usePreguntas(jugadorId: string) {
   const jugadores = useQuery({ queryKey: ["jugadores"], queryFn: listarJugadores, enabled: nubeConfigurada });
   const campanaId = jugadores.data?.find((j) => j.id === jugadorId)?.campana_id;
   const preguntas = useQuery({
@@ -81,6 +80,28 @@ export function Cuestionario() {
   const porPregunta = new Map(respuestas.data?.map((r) => [r.pregunta_id, r.respuesta]));
   const total = preguntas.data?.length ?? 0;
   const hechas = preguntas.data?.filter((p) => porPregunta.has(p.id)).length ?? 0;
+  return { preguntas, respuestas, porPregunta, total, hechas };
+}
+
+/** Al final de la ficha: el cuestionario ya respondido, plegado, para releerlo o cambiar respuestas. */
+export function CuestionarioFicha({ jugadorId }: { jugadorId: string }) {
+  const { preguntas, respuestas, porPregunta, total, hechas } = usePreguntas(jugadorId);
+  if (!total || !respuestas.isSuccess) return null;
+  return (
+    <details className="pagina plegable">
+      <summary>
+        <h2>Cuestionario</h2>
+        <span className="nota">{hechas} de {total}</span>
+      </summary>
+      <p className="nota">Tus respuestas. Puedes cambiar cualquiera hasta que empiece la partida.</p>
+      {preguntas.data!.map((p) => <PreguntaCard key={p.id} jugadorId={jugadorId} p={p} guardada={porPregunta.get(p.id)} suelta />)}
+    </details>
+  );
+}
+
+export function Cuestionario() {
+  const { jugadorId } = useParams({ from: "/j/$jugadorId" });
+  const { preguntas, respuestas, porPregunta, total, hechas } = usePreguntas(jugadorId);
 
   return (
     <>
@@ -102,7 +123,7 @@ export function Cuestionario() {
       {total > 0 && hechas === total && (
         <section className="tarjeta final">
           <h2>¡Listo!</h2>
-          <p className="tenue">El máster ya tiene tus respuestas. Ya puedes moverte por el resto de pestañas, y cambiar cualquier respuesta hasta que empiece la partida.</p>
+          <p className="tenue">El máster ya tiene tus respuestas. Ya puedes moverte por el resto de pestañas. Tus respuestas quedan al final de la ficha, y puedes cambiar cualquiera hasta que empiece la partida.</p>
         </section>
       )}
     </>

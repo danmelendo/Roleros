@@ -185,7 +185,7 @@ a.pagina { color: var(--tinta); text-decoration: none; }
 
 /* ------------------------------------------------------------ pestañas -- */
 /* Todas las pestañas a la vista, sin scroll: se reparten el ancho y la letra
-   se ajusta a la pantalla (en un móvil de 360 px, unos 11 px). */
+   se ajusta a la pantalla (en un móvil de 360 px, unos 11,5 px; nunca menos de 0,7 rem). */
 .pestanas {
   display: flex;
   gap: 0;
@@ -205,7 +205,7 @@ a.pagina { color: var(--tinta); text-decoration: none; }
   text-align: center;
   text-decoration: none;
   white-space: nowrap;
-  font: 600 clamp(0.62rem, 3vw, 0.78rem) var(--titulo);
+  font: 600 clamp(0.7rem, 3.2vw, 0.84rem) var(--titulo);
   letter-spacing: 0.02em;
   text-transform: uppercase;
   overflow: hidden;
@@ -614,6 +614,11 @@ form.pagina > .boton { align-self: flex-start; }
 .progreso { margin: 8px 0 0; font-style: italic; color: var(--claro-tenue); font-size: 0.92rem; }
 .progreso .barra { margin-top: 4px; background: color-mix(in srgb, var(--claro) 15%, transparent); }
 .tarjeta.final { text-align: center; }
+/* Las preguntas al final de la ficha (plegadas), sin tarjeta propia. */
+.pregunta-suelta { padding: 10px 0 8px; border-top: 1px dotted var(--borde); }
+.pregunta-suelta form { display: flex; flex-direction: column; gap: 8px; margin-top: 8px; }
+.pregunta-suelta form .boton { align-self: flex-start; }
+.plegable > summary .nota { margin: 0; }
 .tarjeta.final h2::after { margin-left: auto; margin-right: auto; width: 60%; background: linear-gradient(to right, transparent, var(--rubrica), transparent); }
 
 /* ------------------------------------------------------------- retrato -- */
