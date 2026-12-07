@@ -50,8 +50,12 @@ function ok<T>(res: { data: T | null; error: { message: string } | null }): T {
 
 /* ----------------------------------------------------------- jugador ---- */
 
+/** La Hermandad del Alba comparte la base de datos, pero se lleva desde su propia app:
+    aquí no sale en ningún sitio (ni en el biombo, donde el máster ve también las cerradas). */
+const AJENA = "hermandad-del-alba";
+
 export async function listarCampanas(): Promise<Campana[]> {
-  return ok(await supabase.from("campanas").select("*").order("orden"));
+  return ok(await supabase.from("campanas").select("*").neq("id", AJENA).order("orden"));
 }
 
 export async function listarJugadores(): Promise<Jugador[]> {

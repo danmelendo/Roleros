@@ -32,16 +32,12 @@ import { usePnjsConFicha } from "../components/QuienHabla";
    biombo: cómo se juega (por escrito, ficha secreta), los avisos, los canales
    de la crónica con sus PNJ, añadir jugadores y los que están de baja. */
 
-/** La Hermandad comparte la base de datos, pero se lleva desde su propia app. */
-const AJENA = "hermandad-del-alba";
-
 function ComoSeJuega({ campana }: { campana: Campana }) {
   const qc = useQueryClient();
   const cambiar = useMutation({
     mutationFn: (c: { asincrona?: boolean; secreta?: boolean }) => ajustarCampana(campana.id, c.asincrona ?? null, c.secreta ?? null),
     onSuccess: () => qc.invalidateQueries(),
   });
-  if (campana.id === AJENA) return <p className="nota pagina">Esta campaña se lleva desde su propia app.</p>;
   return (
     <section className="pagina">
       <h2>Cómo se juega</h2>
