@@ -23,6 +23,7 @@ App de la campaña de rol de Dan (Pathfinder 1e, Ustalav), con 4 jugadores fijos
   - Para ejecutar SQL sin contraseña: `npm run sql -- fichero.sql`.
   - ⚠️ **La base de datos la comparte la app HermandadDelAlba** (otro repositorio, `F:\Proyectos\HermandadDelAlba`). Allí es la campaña `hermandad-del-alba`, que tiene `activa = false` para no salir en la portada, y `listarCampanas` la excluye para que tampoco salga en el biombo (Dan: va por otro lado).
     - Sus migraciones redefinen `get_ficha_revelada` y añaden políticas «master de campana», `masters_campana` y triggers en `jugadores`, `fichas` e `inventario`.
+      - La última versión de `get_ficha_revelada` es la de `pg_ocultos` (2026-12-08): si la ficha trae `pg.oculto` (lo pone el módulo de Foundry de la Hermandad), le quita al jugador `pg.actual`. En Roleros ninguna ficha lo lleva, así que aquí los PG se siguen viendo siempre.
     - Antes de redefinir esa función o tocar esas políticas o triggers, mira las migraciones de la Hermandad y reaplícalas después, en orden.
     - Las piezas de **jugar por escrito** (crónica, tiradas, ritmo, memoria, Quién es quién, tiempo libre, votaciones, reglas, imágenes del trasfondo, avisos push) **viven en las migraciones de la Hermandad**; aquí solo está su interfaz. El orden para montar la base, en [supabase/README.md](supabase/README.md#6-migraciones-el-orden-con-la-hermandad).
     - Los componentes de esas piezas vienen de la Hermandad (mismos nombres: `TextoDiscord`, `Publicacion`…). Si se arregla algo en uno, mira si hay que llevarlo al otro.
