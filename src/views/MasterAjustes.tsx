@@ -5,6 +5,8 @@ import {
   ajustarCampana,
   borrarPnj,
   crearJugador,
+  deBaja as estaDeBaja,
+  fichasDe,
   fondoCanal,
   guardarCanal,
   guardarPnj,
@@ -249,7 +251,8 @@ export function MasterAjustes() {
   if (comprobando) return <main className="pantalla"><p className="tenue-claro">Comprobando…</p></main>;
   if (!sesion || !esMaster) return <Navigate to="/master" />;
   const campana = campanas.data?.find((c) => c.id === campanaMaster());
-  const deBaja = (todos.data ?? []).filter((j) => j.campana_id === campana?.id && !j.activo);
+  // Una entrada por persona sin ninguna ficha activa (las guardadas de alguien de alta van en su página).
+  const deBaja = (todos.data ?? []).filter((j, _i, xs) => j.campana_id === campana?.id && estaDeBaja(j, xs) && fichasDe(j, xs)[0]?.id === j.id);
 
   return (
     <main className="pantalla">
@@ -280,7 +283,7 @@ export function MasterAjustes() {
                 <p className="nota">No aparecen en la portada ni pueden usar la app. Sus datos se conservan: entra para darles de alta otra vez.</p>
                 {deBaja.map((j) => (
                   <p key={j.id} className="fila">
-                    <span>{j.nombre}</span>
+                    <span>{j.nombre}{fichasDe(j, todos.data ?? []).length > 1 && <span className="tenue-inline"> · {fichasDe(j, todos.data ?? []).length} fichas</span>}</span>
                     <Link to="/master/$jugadorId" params={{ jugadorId: j.id }} className="boton chico secundario">Abrir</Link>
                   </p>
                 ))}

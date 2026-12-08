@@ -661,6 +661,15 @@ button.retrato { cursor: pointer; }
 .asignar input { flex-shrink: 0; width: 20px; height: 20px; margin: 2px 0 0; accent-color: var(--rubrica); }
 .asignar .nota { display: block; }
 
+/* Las fichas de una persona (biombo): la principal y las guardadas. */
+.fichas-persona .fila h2 { margin: 0; }
+.lista-fichas { list-style: none; margin: 6px 0 0; padding: 0; }
+.lista-fichas li { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 6px 0; border-top: 1px dashed color-mix(in srgb, var(--tinta) 22%, transparent); }
+.lista-fichas li:first-child { border-top: 0; }
+.lista-fichas .ficha-pj { min-width: 0; overflow-wrap: anywhere; }
+.lista-fichas a { color: var(--tinta); font-weight: 700; text-decoration: underline dotted color-mix(in srgb, var(--tinta) 45%, transparent); text-underline-offset: 3px; }
+.sello.principal { color: var(--musgo); }
+
 /* ------------------------------------------------------------- instalar -- */
 .aviso-instalar { display: flex; align-items: center; gap: 8px; padding: 9px 10px 9px 13px; }
 .aviso-instalar-texto { flex: 1; color: var(--tinta); text-decoration: none; font-size: 0.98rem; }

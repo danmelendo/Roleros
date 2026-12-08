@@ -29,7 +29,8 @@ export function Inicio() {
     setElegida(id);
   };
   // Las fichas de PNJ, solo en el biombo.
-  const deCampana = jugadores.data?.filter((j) => j.campana_id === campana?.id && !j.pnj) ?? [];
+  // Solo las fichas activas (las principales): en el móvil del máster también llegan las de baja y las guardadas.
+  const deCampana = jugadores.data?.filter((j) => j.campana_id === campana?.id && j.activo && !j.pnj) ?? [];
 
   return (
     <main className="pantalla">

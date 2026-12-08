@@ -1,7 +1,7 @@
 import { lazy, Suspense, useEffect, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { listarCampanas, listarJugadores, listarPreguntas, resumenMaster, type Jugador } from "../lib/api";
+import { deBaja, fichasDe, listarCampanas, listarJugadores, listarPreguntas, resumenMaster, type Jugador } from "../lib/api";
 import { campanaBiombo, guardarCampanaBiombo } from "../lib/campana";
 import { oro } from "../lib/formato";
 import { useSesion } from "../lib/sesion";
@@ -74,7 +74,8 @@ export function Master() {
     queryFn: () => listarPreguntas(campanaId!),
     enabled: esMaster && !!campanaId,
   });
-  const nDeBaja = (deCampana ?? []).filter((j) => !j.activo).length;
+  // De baja: personas sin ninguna ficha activa (las guardadas de alguien de alta no cuentan).
+  const nDeBaja = new Set((deCampana ?? []).filter((j) => deBaja(j, deCampana ?? [])).map((j) => j.persona)).size;
   const pnjs = (deCampana ?? []).filter((j) => j.activo && j.pnj);
   const [verPnjs, setVerPnjs] = useState(false);
 
@@ -83,6 +84,7 @@ export function Master() {
     const r = resumen.data?.[j.id];
     const pj = r?.nombre ? `${r.nombre}${r.clase ? `, ${r.clase}` : ""}${r.nivel ? ` ${r.nivel}` : ""}` : "Sin ficha";
     const estado = r?.asignada === undefined ? "" : r.asignada ? " · asignada" : " · sin asignar";
+    const otras = fichasDe(j, deCampana ?? []).length - 1;
     return (
       <Link key={j.id} to="/master/$jugadorId" params={{ jugadorId: j.id }} className="pagina jugador con-retrato" style={{ borderLeftColor: j.color ?? undefined }}>
         <Retrato jugadorId={j.id} />
@@ -95,6 +97,7 @@ export function Master() {
           <span className="jugador-meta">
             {oro(j.oro)}
             {!!preguntas.data?.length && !j.pnj && ` · Cuestionario ${r?.respuestas ?? 0}/${preguntas.data.length}`}
+            {otras > 0 && ` · ${otras} ${otras === 1 ? "ficha guardada" : "fichas guardadas"}`}
           </span>
         </span>
       </Link>

@@ -6,7 +6,16 @@ import { campanaMaster } from "./campana";
 export type Campana = { id: string; nombre: string; lema: string | null; orden: number; activa: boolean; asincrona: boolean; ficha_secreta: boolean };
 /** nombre: el del jugador (la persona); personaje: el que sale en la crónica
     (con la ficha secreta, el del jugador hasta que se le revela el suyo). */
-export type Jugador = { id: string; nombre: string; color: string | null; orden: number; activo: boolean; oro: number; campana_id: string; personaje?: string; pnj?: boolean };
+/** Una ficha (un personaje). nombre: el del jugador (la persona). persona: las fichas de una campaña con la
+    misma persona son de la misma persona; solo una está activa, la principal (la que ve y juega). */
+export type Jugador = { id: string; nombre: string; color: string | null; orden: number; activo: boolean; oro: number; campana_id: string; persona: string; personaje?: string; pnj?: boolean };
+/** Las fichas de la persona de j, en su campaña (la principal primero). */
+export const fichasDe = (j: Jugador, todos: Jugador[]) =>
+  todos.filter((o) => o.campana_id === j.campana_id && o.persona === j.persona).sort((a, b) => Number(b.activo) - Number(a.activo));
+/** Guardada: no es la principal, pero su persona sigue de alta (tiene otra activa). */
+export const guardada = (j: Jugador, todos: Jugador[]) => !j.activo && fichasDe(j, todos).some((o) => o.activo);
+/** De baja: ninguna ficha de su persona está activa. */
+export const deBaja = (j: Jugador, todos: Jugador[]) => !fichasDe(j, todos).some((o) => o.activo);
 /** Nombre con el que sale en la crónica: el del personaje si lo tiene. */
 export const nombrePj = (j: Pick<Jugador, "nombre" | "personaje">) => j.personaje || j.nombre;
 /** Para el máster, en las listas: «Personaje · jugador» (si se llaman distinto). */
@@ -214,10 +223,28 @@ export async function crearJugador(nombre: string, color: string, campanaId: str
   return ok(await supabase.from("jugadores").insert({ id, nombre: nombre.trim(), color, orden, campana_id: campanaId }).select().single());
 }
 
-/** Nombre, color o baja (activo = false). El id no se toca nunca. */
+/** Nombre, color o baja (activo = false). El id no se toca nunca.
+    Nombre y color son de la persona: el servidor los copia a sus otras fichas. */
 /** pnj: una ficha de PNJ (no sale en la portada ni entre los PJ; el máster habla como él en la crónica). */
 export async function cambiarJugador(id: string, cambios: Partial<Pick<Jugador, "nombre" | "color" | "activo" | "pnj">>): Promise<void> {
   ok(await supabase.from("jugadores").update(cambios).eq("id", id));
+}
+
+/** Otra ficha para la persona de esta: guardada y con sus respuestas del cuestionario. Devuelve su id
+    (el nombre de la persona con un número, nunca el del personaje). La función es de la Hermandad. */
+export async function crearFicha(de: string): Promise<string> {
+  return ok(await supabase.rpc("crear_ficha", { p_de: de }));
+}
+
+/** Esta ficha pasa a ser la principal de su persona (y asignada); la anterior se guarda.
+    Los avisos push de sus móviles pasan a esta. */
+export async function hacerPrincipal(jugadorId: string): Promise<void> {
+  ok(await supabase.rpc("hacer_principal", { p_jugador: jugadorId }));
+}
+
+/** Para el móvil del jugador: la ficha principal de la persona de esta (por si el máster la ha cambiado). null: de baja. */
+export async function fichaPrincipal(jugadorId: string): Promise<string | null> {
+  return ok(await supabase.rpc("ficha_principal", { p_jugador: jugadorId })) ?? null;
 }
 
 export async function esMaster(): Promise<boolean> {

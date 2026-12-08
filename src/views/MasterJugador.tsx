@@ -1,12 +1,17 @@
 import { lazy, Suspense, useEffect, useMemo, useState, type ReactNode } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Link, Navigate, useParams } from "@tanstack/react-router";
+import { Link, Navigate, useNavigate, useParams } from "@tanstack/react-router";
 import {
   anadirItem,
   asignarFicha,
   cambiarItem,
   cambiarJugador,
+  crearFicha,
+  deBaja,
   fichaCompleta,
+  fichasDe,
+  guardada as esGuardada,
+  hacerPrincipal,
   guardarFicha,
   imagenFichaMaster,
   inventarioDe,
@@ -15,6 +20,7 @@ import {
   ponerOro,
   quitarItem,
   respuestasDe,
+  resumenMaster,
   revelar,
   rutasReveladas,
   subirImagenFicha,
@@ -118,6 +124,8 @@ export function MasterJugador() {
   const jugador = jugadores.data?.find((j) => j.id === jugadorId);
   return (
     <Editor
+      // Una ficha por montaje: al saltar a otra ficha de la persona, el formulario empieza de cero (si no, guardaría los datos de la anterior).
+      key={jugadorId}
       jugadorId={jugadorId}
       nombreJugador={jugador?.nombre ?? jugadorId}
       oroJugador={jugador?.oro ?? 0}
@@ -176,6 +184,22 @@ function Editor({
       qc.invalidateQueries({ queryKey: ["resumen-master"] });
     },
   });
+  // Ficha guardada (su persona juega con otra): «Ficha asignada» la hace principal.
+  const jugadores = useQuery({ queryKey: ["jugadores"], queryFn: listarJugadores });
+  const resumen = useQuery({ queryKey: ["resumen-master"], queryFn: resumenMaster });
+  const yo = jugadores.data?.find((j) => j.id === jugadorId);
+  const enGuardada = !!yo && esGuardada(yo, jugadores.data ?? []);
+  const laPrincipal = yo ? fichasDe(yo, jugadores.data ?? []).find((j) => j.activo) : undefined;
+  const nombrePrincipal = laPrincipal ? resumen.data?.[laPrincipal.id]?.nombre || "su otra ficha" : "";
+  const principal = useMutation({
+    mutationFn: () => hacerPrincipal(jugadorId),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["jugadores"] });
+      qc.invalidateQueries({ queryKey: ["ficha-completa", jugadorId] });
+      qc.invalidateQueries({ queryKey: ["resumen-master"] });
+    },
+  });
+  const nombreEsta = typeof original.nombre === "string" && original.nombre ? original.nombre : "esta ficha";
   const cuestionarioCompleto = preguntas.every((p) => respuestas.some((r) => r.pregunta_id === p.id));
 
   const setRev = useMemo(() => new Set(reveladas), [reveladas]);
@@ -197,9 +221,15 @@ function Editor({
           <h1>{nombreJugador}</h1>
         </div>
         <p className="sub">
-          {nueva ? "Ficha nueva: rellénala y guarda." : `${numVisibles} ${numVisibles === 1 ? "campo revelado" : "campos revelados"}. El ojo dorado es lo que ve el jugador.`}
+          {nueva
+            ? "Ficha nueva: rellénala y guarda."
+            : enGuardada
+              ? `Ficha guardada: ${nombreJugador} juega ahora con ${nombrePrincipal}.`
+              : `${numVisibles} ${numVisibles === 1 ? "campo revelado" : "campos revelados"}. El ojo dorado es lo que ve el jugador.`}
         </p>
       </header>
+
+      <FichasPersona jugadorId={jugadorId} sucio={sucio} />
 
       <DatosJugador jugadorId={jugadorId} />
 
@@ -220,6 +250,29 @@ function Editor({
         })}
       </details>
 
+      {enGuardada ? (
+        <section className="pagina">
+          <label className="asignar">
+            <input
+              type="checkbox"
+              checked={false}
+              disabled={nueva || principal.isPending}
+              onChange={() => {
+                if (confirm(`¿Asignar ${nombreEsta} a ${nombreJugador}? Pasa a ser su ficha principal: la que ve y con la que juega. ${nombrePrincipal} se guarda con todo lo suyo.`)) principal.mutate();
+              }}
+            />
+            <span>
+              <span className="jugador-nombre">Ficha asignada</span>
+              <span className="nota">
+                {nueva
+                  ? "Guarda la ficha antes de asignarla."
+                  : `${nombreJugador} ve y juega ahora con ${nombrePrincipal}. Márcala y pasa a ser esta su ficha principal; ${nombrePrincipal} se guarda.`}
+              </span>
+            </span>
+          </label>
+          {principal.error && <p className="error">{principal.error.message}</p>}
+        </section>
+      ) : (
       <section className="pagina">
         <label className={`asignar ${asignada ? "si" : ""}`}>
           <input
@@ -243,6 +296,7 @@ function Editor({
         </label>
         {asignar.error && <p className="error">{asignar.error.message}</p>}
       </section>
+      )}
 
       <section className="pagina">
         <Celda etiqueta="Nombre del personaje">
@@ -514,6 +568,94 @@ function TablaHabilidades({ titulo, datos, poner, ojo, quitarRevelado }: {
   );
 }
 
+/* --------------------------------------------- fichas de la persona ---- */
+/* Una persona puede tener varias fichas (personajes, cada uno con su equipo y su
+   oro: el PJ que muere y el nuevo, por ejemplo). Solo una es la principal: la que ve y con la que juega. Las
+   demás se guardan con todo lo suyo. */
+
+function FichasPersona({ jugadorId, sucio }: { jugadorId: string; sucio: boolean }) {
+  const qc = useQueryClient();
+  const navigate = useNavigate();
+  const jugadores = useQuery({ queryKey: ["jugadores"], queryFn: listarJugadores });
+  const resumen = useQuery({ queryKey: ["resumen-master"], queryFn: resumenMaster });
+  const salir = () => !sucio || confirm("Esta ficha tiene cambios sin guardar. ¿Salir sin guardarlos?");
+  const otra = useMutation({
+    mutationFn: () => crearFicha(jugadorId),
+    onSuccess: async (id) => {
+      await qc.invalidateQueries({ queryKey: ["jugadores"] });
+      navigate({ to: "/master/$jugadorId", params: { jugadorId: id } });
+    },
+  });
+  const principal = useMutation({
+    mutationFn: (id: string) => hacerPrincipal(id),
+    onSuccess: (_r, id) => {
+      qc.invalidateQueries({ queryKey: ["jugadores"] });
+      qc.invalidateQueries({ queryKey: ["ficha-completa", id] });
+      qc.invalidateQueries({ queryKey: ["resumen-master"] });
+    },
+  });
+  const j = jugadores.data?.find((x) => x.id === jugadorId);
+  if (!j || j.pnj) return null;
+  const todos = jugadores.data ?? [];
+  const fichas = fichasDe(j, todos);
+  const baja = deBaja(j, todos);
+  const pj = (id: string) => resumen.data?.[id]?.nombre || "Sin nombre todavía";
+  const detalle = (id: string) => {
+    const r = resumen.data?.[id];
+    const nivel = r?.nivel && !/\d/.test(r.clase ?? "") ? ` ${r.nivel}` : "";
+    return r?.clase ? `${r.clase}${nivel}` : "";
+  };
+  const actual = fichas.find((f) => f.activo);
+
+  return (
+    <section className="pagina fichas-persona">
+      <div className="fila">
+        <h2>Fichas de {j.nombre}</h2>
+        <button className="boton chico secundario derecha" disabled={otra.isPending} onClick={() => salir() && otra.mutate()}>
+          + Otra ficha
+        </button>
+      </div>
+      {fichas.length > 1 && (
+        <p className="nota">Solo ve y juega la principal. Las guardadas conservan su equipo, su oro y lo revelado.</p>
+      )}
+      <ul className="lista-fichas">
+        {fichas.map((f) => {
+          const esta = f.id === jugadorId;
+          return (
+            <li key={f.id} className={esta ? "esta" : undefined}>
+              <span className="ficha-pj">
+                {esta ? (
+                  <b>{pj(f.id)}</b>
+                ) : (
+                  <Link to="/master/$jugadorId" params={{ jugadorId: f.id }} onClick={(e) => { if (!salir()) e.preventDefault(); }}>{pj(f.id)}</Link>
+                )}
+                {detalle(f.id) && <span className="tenue-inline"> · {detalle(f.id)}</span>}
+              </span>
+              {f.activo ? (
+                <span className="sello principal">Principal</span>
+              ) : baja ? (
+                <span className="tenue-inline">de baja</span>
+              ) : (
+                <button
+                  className="boton chico secundario"
+                  disabled={principal.isPending}
+                  onClick={() => {
+                    if (confirm(`¿Hacer principal a ${pj(f.id)}? ${j.nombre} pasa a ver y jugar con ${pj(f.id)}; ${actual ? pj(actual.id) : "la otra"} se guarda con todo lo suyo.`)) principal.mutate(f.id);
+                  }}
+                >
+                  Hacer principal
+                </button>
+              )}
+            </li>
+          );
+        })}
+      </ul>
+      {otra.error && <p className="error">{otra.error.message}</p>}
+      {principal.error && <p className="error">{principal.error.message}</p>}
+    </section>
+  );
+}
+
 /* ------------------------------------------------- datos del jugador ---- */
 /* Nombre, color y baja. La baja no borra nada: el jugador desaparece de la
    portada y las funciones del jugador le rechazan (todas miran `activo`). */
@@ -532,14 +674,23 @@ function DatosJugador({ jugadorId }: { jugadorId: string }) {
     mutationFn: (c: Parameters<typeof cambiarJugador>[1]) => cambiarJugador(jugadorId, c),
     onSuccess: () => qc.invalidateQueries({ queryKey: ["jugadores"] }),
   });
+  // De alta otra vez con esta ficha: con varias, como principal (le siguen sus avisos).
+  const alta = useMutation({
+    mutationFn: () => (fichasDe(j!, jugadores.data ?? []).length > 1 ? hacerPrincipal(jugadorId) : cambiarJugador(jugadorId, { activo: true })),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["jugadores"] });
+      qc.invalidateQueries({ queryKey: ["ficha-completa", jugadorId] });
+    },
+  });
   if (!j) return null;
   const tocado = nombre.trim() !== j.nombre || color !== (j.color ?? "");
+  const enGuardada = esGuardada(j, jugadores.data ?? []);
 
   return (
     <details className="pagina plegable" open={!j.activo}>
       <summary>
         <h2>Jugador</h2>
-        <span className="tenue">{j.activo ? (j.pnj ? "PNJ" : "de alta") : "de baja"}</span>
+        <span className="tenue">{j.activo ? (j.pnj ? "PNJ" : "de alta") : enGuardada ? "ficha guardada" : "de baja"}</span>
       </summary>
       <div className="nuevo-jugador">
         <input className="campo" aria-label="Nombre del jugador" maxLength={40} value={nombre} onChange={(e) => setNombre(e.target.value)} />
@@ -552,18 +703,22 @@ function DatosJugador({ jugadorId }: { jugadorId: string }) {
           <button className="boton chico" disabled={!tocado || !nombre.trim() || cambiar.isPending} onClick={() => cambiar.mutate({ nombre: nombre.trim(), color })}>
             Guardar
           </button>
-          <button
-            className="boton chico secundario derecha"
-            disabled={cambiar.isPending}
-            onClick={() => {
-              if (j.activo && !confirm(`¿Dar de baja a ${j.nombre}? Dejará de aparecer en la app. Sus datos se guardan y puedes darle de alta otra vez.`)) return;
-              cambiar.mutate({ activo: !j.activo });
-            }}
-          >
-            {j.activo ? "Dar de baja" : "Dar de alta otra vez"}
-          </button>
+          {!enGuardada && (
+            <button
+              className="boton chico secundario derecha"
+              disabled={cambiar.isPending || alta.isPending}
+              onClick={() => {
+                if (!j.activo) return alta.mutate();
+                if (confirm(`¿Dar de baja a ${j.nombre}? Dejará de aparecer en la app. Sus datos (y sus otras fichas) se guardan y puedes darle de alta otra vez.`)) cambiar.mutate({ activo: false });
+              }}
+            >
+              {j.activo ? "Dar de baja" : fichasDe(j, jugadores.data ?? []).length > 1 ? "Dar de alta con esta ficha" : "Dar de alta otra vez"}
+            </button>
+          )}
         </div>
+        {enGuardada && <p className="nota">Nombre y color son de la persona: se cambian en todas sus fichas. Para darle de baja, entra en su ficha principal.</p>}
         {cambiar.error && <p className="error">{cambiar.error.message}</p>}
+        {alta.error && <p className="error">{alta.error.message}</p>}
       </div>
     </details>
   );

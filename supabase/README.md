@@ -79,6 +79,8 @@ Para montar la base desde cero, en este orden:
 3. [20270112000000_por_escrito.sql](migrations/20270112000000_por_escrito.sql): `ajustar_campana()` (el interruptor de Configuración en el biombo) y los avisos push de las acciones entre sesiones. Usa `encolar_aviso`, `nombre_pj` y `campana_de`, de la Hermandad.
 4. [20270113000000_fondos_canal.sql](migrations/20270113000000_fondos_canal.sql): la imagen de fondo de cada canal de la crónica (`canales_fondo`, `canales.fondo_v` y `get_fondo_canal()`). Usa `es_master_de` y `campana_de_canal`, de la Hermandad.
 
+Las varias fichas por persona (`jugadores.persona`, `crear_ficha`, `hacer_principal`, `ficha_principal`) están en `20270114000000_varias_fichas.sql`, de la Hermandad (va en el paso 2): `hacer_principal` mueve los avisos push y el autor de Discord, que son tablas suyas.
+
 Todas son idempotentes. Si una migración de la Hermandad redefine una función que también se define aquí (o al revés), gana la última que se aplique: revisa las dos antes de tocarla.
 
 Los avisos push los manda la Edge Function `push`, que se despliega desde el repositorio de la Hermandad. La clave VAPID pública es la misma en las dos apps ([src/lib/push.ts](../src/lib/push.ts)).
